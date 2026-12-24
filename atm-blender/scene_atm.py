@@ -1,0 +1,1414 @@
+"""
+Copy Zootopia — Headless Blender 4.2 LTS Cel-Shaded + Freestyle 3D Scene
+ATM Security Short (59.83s, 1080x1920, 28 Lockopia camera cuts, time-of-day arc)
+
+Key features closing the Lockopia quality gap:
+  1. True Freestyle crease + silhouette + contour ink lines (#0e1015)
+  2. Sculpted smooth rounded characters with articulated limbs & expressive faces
+  3. First-person POV hand shot clipping the fake card skimmer
+  4. Lived-in bank corner set (interior lobby, awning, lamp, hydrant, tree, bollards,
+     crosswalk, distant skyline, parked car, walking pedestrian extra)
+  5. Subsurface concrete + rebar + anchor bolts cutaway
+  6. Internal vault cutaway (glass relocker shards, helical coil springs, pins, handle jam)
+  7. Live mechanical physics in every shot + Lockopia time-of-day lighting arc
+  8. 6-tier Cinematic Priority Stack (3-pt lighting + soft shadows, procedural bump/cel
+     materials, camera DoF/focal lengths, AA + AO + Freestyle, haze + dust/sparks, AgX + bloom)
+
+Usage:
+  blender --background --python scene_atm.py -- --mode preview --out /path/to/snaps
+  blender --background --python scene_atm.py -- --mode full --start-frame 1 --end-frame 450 --out /path/to/frames
+"""
+
+import argparse
+import json
+import math
+import os
+import random
+import sys
+import time
+from pathlib import Path
+
+import bpy
+import bmesh
+from mathutils import Euler, Matrix, Vector
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+WORDS_PATH = SCRIPT_DIR / "words.json"
+WORDS = json.loads(WORDS_PATH.read_text())
+TOTAL_DUR = 59.83
+
+
+def wt(idx: int) -> float:
+    return round(WORDS[idx]["startMs"] / 1000.0, 3)
+
+
+def clamp(x: float, a: float = 0.0, b: float = 1.0) -> float:
+    return a if x < a else (b if x > b else x)
+
+
+def smooth(x: float) -> float:
+    x = clamp(x)
+    return x * x * (3.0 - 2.0 * x)
+
+
+def lerp(a: float, b: float, t: float) -> float:
+    return a + (b - a) * t
+
+
+def lerp_v(a, b, t: float) -> Vector:
+    return Vector((lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)))
+
+
+def hex_rgb(h: str):
+    h = h.lstrip("#")
+    return tuple(pow(int(h[i:i + 2], 16) / 255.0, 2.2) for i in (0, 2, 4))
+
+
+def hex_rgba(h: str, a: float = 1.0):
+    r, g, b = hex_rgb(h)
+    return (r, g, b, a)
+
+
+def lerp_rgb(c1, c2, t: float):
+    t = clamp(t)
+    return (lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t))
+
+
+# ── Coordinate helper: Three.js (Y-up, Z-toward-viewer) -> Blender (Z-up, -Y-toward-viewer)
+# (x, y, z)_three  ==>  (x, -z, y)_blender
+def tv(p) -> Vector:
+    return Vector((p[0], -p[2], p[1]))
+
+
+# ── Timeline beats (exact match to voiceover words.json)
+T = {
+    "pryStart": wt(14),
+    "pryEnd": wt(28),
+    "vaultIn": wt(28),
+    "vaultOut": wt(42),
+    "truckIn": wt(42),
+    "snapAt": wt(58),
+    "truckOut": wt(72),
+    "subIn": wt(72),
+    "subOut": wt(86),
+    "torchIn": wt(86),
+    "torchOut": wt(101),
+    "glassIn": wt(101),
+    "glassBreak": wt(112),
+    "pinsAt": wt(115),
+    "jamAt": wt(122),
+    "glassOut": wt(130),
+    "vibeIn": wt(130),
+    "vibeOut": wt(146),
+    "inkIn": wt(146),
+    "inkBurst": wt(148),
+    "inkOut": wt(160),
+    "skimIn": wt(160),
+    "rfIn": wt(169),
+    "cardIn": wt(176),
+    "emiIn": wt(184),
+    "skimOut": wt(191),
+    "loopIn": wt(191),
+}
+
+# 28 crisp Lockopia camera cuts: (t0, t1, pos0_three, tgt0_three, pos1_three, tgt1_three, focal_mm)
+SHOTS = [
+    (0.0,     wt(7),     [1.12, 1.48, 2.30],   [0.24, 1.28, 0.14],   [0.90, 1.42, 1.98],   [0.24, 1.28, 0.14],  38),
+    (wt(7),   wt(14),    [2.75, 2.35, 7.20],   [0.10, 1.85, -0.35],  [2.20, 2.05, 6.10],   [0.05, 1.72, -0.35], 32),
+    (wt(14),  wt(21),    [-1.55, 1.56, 3.00],  [0.06, 1.26, 0.16],   [-1.18, 1.48, 2.52],  [0.06, 1.26, 0.12],  40),
+    (wt(21),  wt(28),    [2.10, 1.65, 3.35],   [0.02, 1.16, -0.15],  [1.60, 1.52, 2.82],   [0.02, 1.16, -0.20], 40),
+    (wt(28),  wt(37),    [4.40, 5.20, 5.60],   [-0.10, 1.05, -0.35], [3.55, 4.45, 4.70],   [-0.10, 1.05, -0.35],35),
+    (wt(37),  wt(42),    [-0.95, 1.18, 2.35],  [0.00, 0.96, -0.28],  [0.52, 1.14, 2.08],   [0.00, 0.96, -0.28], 42),
+    (wt(42),  wt(51),    [5.30, 2.40, 7.80],   [0.15, 0.98, 2.05],   [4.40, 2.12, 6.85],   [0.15, 0.98, 2.45],  34),
+    (wt(51),  wt(57),    [-3.25, 0.88, 5.10],  [0.00, 0.72, 2.35],   [-2.80, 0.94, 5.45],  [0.00, 0.72, 2.55],  38),
+    (wt(57),  wt(65),    [2.55, 1.55, 6.05],   [0.00, 0.96, 1.75],   [1.92, 1.44, 5.20],   [0.00, 0.96, 1.30],  36),
+    (wt(65),  wt(72),    [3.10, 1.72, 4.30],   [0.62, 1.18, 0.14],   [2.60, 1.62, 3.72],   [0.52, 1.18, 0.10],  38),
+    (wt(72),  wt(81),    [-2.55, -0.05, 4.25], [0.00, -0.52, -0.15], [-1.35, -0.12, 3.40], [0.00, -0.52, -0.15],38),
+    (wt(81),  wt(86),    [2.05, -0.18, 2.95],  [0.00, -0.56, -0.15], [1.22, -0.26, 2.38],  [0.00, -0.56, -0.15],46),
+    (wt(86),  wt(95),    [1.68, 1.45, 3.05],   [0.00, 1.04, 0.05],   [1.20, 1.36, 2.48],   [0.00, 1.04, 0.05],  42),
+    (wt(95),  wt(101),   [-1.08, 1.30, 2.28],  [0.04, 1.04, 0.05],   [-0.62, 1.24, 1.92],  [0.08, 1.04, 0.05],  48),
+    (wt(101), wt(112),   [0.52, 1.22, 2.15],   [0.00, 1.00, 0.05],   [-0.22, 1.16, 1.80],  [0.00, 1.00, 0.05],  48),
+    (wt(112), wt(115),   [-0.45, 1.18, 1.88],  [0.00, 1.00, 0.05],   [0.28, 1.12, 1.68],   [0.00, 1.00, 0.05],  50),
+    (wt(115), wt(122),   [0.72, 1.24, 2.02],   [0.00, 1.00, 0.05],   [0.22, 1.18, 1.72],   [0.00, 1.00, 0.05],  48),
+    (wt(122), wt(130),   [2.50, 1.62, 3.85],   [0.65, 1.22, 0.14],   [2.05, 1.54, 3.25],   [0.55, 1.22, 0.10],  36),
+    (wt(130), wt(139),   [-2.25, 1.95, 3.95],  [0.00, 1.20, 0.02],   [-1.78, 1.74, 3.35],  [0.00, 1.20, 0.02],  38),
+    (wt(139), wt(146),   [0.34, 1.60, 1.98],   [0.00, 1.48, 0.42],   [-0.18, 1.56, 1.68],  [0.00, 1.48, 0.42],  52),
+    (wt(146), wt(152),   [0.68, 1.20, 2.40],   [0.00, 0.90, -0.25],  [-0.28, 1.14, 1.98],  [0.00, 0.90, -0.25], 44),
+    (wt(152), wt(160),   [2.25, 1.54, 3.12],   [0.24, 1.12, -0.08],  [1.68, 1.44, 2.62],   [0.20, 1.12, -0.08], 40),
+    # First-person POV hand clipping fake skimmer!
+    (wt(160), wt(170),   [0.44, 1.38, 1.22],   [0.30, 1.22, 0.36],   [0.34, 1.32, 0.96],   [0.30, 1.22, 0.36],  30),
+    (wt(170), wt(176),   [-0.44, 1.44, 1.98],  [0.30, 1.22, 0.34],   [0.14, 1.36, 1.65],   [0.30, 1.22, 0.34],  44),
+    (wt(176), wt(184),   [0.82, 1.42, 1.50],   [0.30, 1.22, 0.34],   [0.54, 1.35, 1.22],   [0.30, 1.22, 0.34],  48),
+    (wt(184), wt(191),   [1.28, 1.52, 2.24],   [0.30, 1.22, 0.34],   [0.82, 1.42, 1.84],   [0.30, 1.22, 0.34],  42),
+    # Victory morning wide pullout!
+    (wt(191), wt(198),   [4.20, 4.65, 6.20],   [0.20, 1.35, -0.25],  [3.10, 2.30, 5.60],   [0.25, 1.30, -0.10], 32),
+    (wt(198), TOTAL_DUR, [2.70, 2.02, 5.20],   [0.18, 1.25, 0.00],   [1.22, 1.52, 2.40],   [0.26, 1.30, 0.14],  38),
+]
+
+
+# ── Material & Collection helpers ──────────────────────────────────────────────
+def make_col(name: str):
+    c = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(c)
+    return c
+
+
+def link_obj(obj, col):
+    for c in list(obj.users_collection):
+        c.objects.unlink(obj)
+    col.objects.link(obj)
+    return obj
+
+
+def set_smooth(obj):
+    if obj.type != "MESH" or not obj.data:
+        return
+    mesh = obj.data
+    mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+    mesh.update()
+
+
+def set_bevel(obj, width=0.015, segments=2):
+    mod = obj.modifiers.new("Bevel", "BEVEL")
+    mod.width = width
+    mod.segments = segments
+    mod.limit_method = "ANGLE"
+    mod.angle_limit = math.radians(32)
+    return mod
+
+
+def set_subsurf(obj, levels=1):
+    mod = obj.modifiers.new("Subsurf", "SUBSURF")
+    mod.levels = levels
+    mod.render_levels = levels
+    return mod
+
+
+def make_toon_mat(name: str, color_hex: str, roughness=0.55, metallic=0.0,
+                  bump_scale=0.0, bump_strength=0.08, emit_hex=None, emit_strength=0.0,
+                  alpha=1.0, band_low=0.62, band_mid=0.84, spec=0.22):
+    """Stylized Lockopia PBR-Cel Hybrid: soft 3-band Shader-to-RGB color + optional micro-bump."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    out.location = (700, 0)
+
+    if emit_hex and emit_strength > 0.0 and alpha >= 0.99 and bump_scale == 0.0 and spec == 0.0:
+        em = nt.nodes.new("ShaderNodeEmission")
+        em.location = (380, 0)
+        em.inputs["Color"].default_value = hex_rgba(emit_hex)
+        em.inputs["Strength"].default_value = emit_strength
+        nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+        return mat
+
+    base = hex_rgb(color_hex)
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (-100, 120)
+    bsdf.inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = spec
+    elif "Specular" in bsdf.inputs:
+        bsdf.inputs["Specular"].default_value = spec
+
+    if bump_scale > 0.0:
+        tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+        tex_coord.location = (-680, -160)
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.location = (-480, -160)
+        noise.inputs["Scale"].default_value = bump_scale
+        noise.inputs["Detail"].default_value = 5.0
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.location = (-280, -160)
+        bump.inputs["Strength"].default_value = bump_strength
+        bump.inputs["Distance"].default_value = 0.03
+        nt.links.new(tex_coord.outputs["Object"], noise.inputs["Vector"])
+        nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    if alpha < 0.99:
+        # Clean translucent glass/overlay using Principled BSDF directly
+        bsdf.inputs["Base Color"].default_value = (*base, 1.0)
+        bsdf.inputs["Alpha"].default_value = alpha
+        if emit_hex and emit_strength > 0.0 and "Emission Color" in bsdf.inputs:
+            bsdf.inputs["Emission Color"].default_value = hex_rgba(emit_hex)
+            bsdf.inputs["Emission Strength"].default_value = emit_strength
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+        if hasattr(mat, "blend_method"):
+            mat.blend_method = "BLEND"
+        return mat
+
+    # Lockopia crisp 3-band Shader-to-RGB cel shading blended softly with white-keyed lighting
+    s2rgb = nt.nodes.new("ShaderNodeShaderToRGB")
+    s2rgb.location = (130, 120)
+    nt.links.new(bsdf.outputs["BSDF"], s2rgb.inputs["Shader"])
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.location = (320, 120)
+    ramp.color_ramp.interpolation = "EASE"
+    e0 = ramp.color_ramp.elements[0]
+    e0.position = 0.08
+    e0.color = (base[0] * band_low, base[1] * band_low, base[2] * band_low, 1.0)
+    e1 = ramp.color_ramp.elements[1]
+    e1.position = 0.42
+    e1.color = (base[0] * band_mid, base[1] * band_mid, base[2] * band_mid, 1.0)
+    e2 = ramp.color_ramp.elements.new(0.76)
+    e2.color = (min(base[0] * 1.08, 1.0), min(base[1] * 1.08, 1.0), min(base[2] * 1.08, 1.0), 1.0)
+
+    nt.links.new(s2rgb.outputs["Color"], ramp.inputs["Fac"])
+
+    if emit_hex and emit_strength > 0.0:
+        add = nt.nodes.new("ShaderNodeAddShader")
+        add.location = (540, 0)
+        em = nt.nodes.new("ShaderNodeEmission")
+        em.location = (320, -140)
+        em.inputs["Color"].default_value = hex_rgba(emit_hex)
+        em.inputs["Strength"].default_value = emit_strength
+        nt.links.new(ramp.outputs["Color"], add.inputs[0])
+        nt.links.new(em.outputs["Emission"], add.inputs[1])
+        nt.links.new(add.outputs["Shader"], out.inputs["Surface"])
+    else:
+        nt.links.new(ramp.outputs["Color"], out.inputs["Surface"])
+
+    return mat
+
+
+def make_stripes_mat(name: str, c1_hex: str, c2_hex: str, scale=10.0):
+    """Horizontal crisp cartoon villain sweater stripes (Lockopia signature!)."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    out.location = (700, 0)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    tc.location = (-580, 0)
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    sep.location = (-400, 0)
+    wave = nt.nodes.new("ShaderNodeTexWave")
+    wave.location = (-220, 0)
+    wave.wave_type = "BANDS"
+    wave.bands_direction = "Z"
+    wave.inputs["Scale"].default_value = scale
+    wave.inputs["Distortion"].default_value = 0.0
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    cr.location = (-40, 0)
+    cr.color_ramp.interpolation = "CONSTANT"
+    cr.color_ramp.elements[0].position = 0.0
+    cr.color_ramp.elements[0].color = hex_rgba(c1_hex)
+    cr.color_ramp.elements[1].position = 0.5
+    cr.color_ramp.elements[1].color = hex_rgba(c2_hex)
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (180, 0)
+    bsdf.inputs["Roughness"].default_value = 0.72
+    s2rgb = nt.nodes.new("ShaderNodeShaderToRGB")
+    s2rgb.location = (420, 0)
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    nt.links.new(tc.outputs["Generated"], wave.inputs["Vector"])
+    nt.links.new(wave.outputs["Fac"], cr.inputs["Fac"])
+    nt.links.new(cr.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(bsdf.outputs["BSDF"], s2rgb.inputs["Shader"])
+    nt.links.new(s2rgb.outputs["Color"], out.inputs["Surface"])
+    return mat
+
+
+def make_emissive_mat(name: str, color_hex: str, strength=3.0, alpha=1.0):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = hex_rgba(color_hex)
+    em.inputs["Strength"].default_value = strength
+    if alpha < 0.99:
+        tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mix = nt.nodes.new("ShaderNodeMixShader")
+        mix.inputs["Fac"].default_value = alpha
+        nt.links.new(tr.outputs["BSDF"], mix.inputs[1])
+        nt.links.new(em.outputs["Emission"], mix.inputs[2])
+        nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+        if hasattr(mat, "blend_method"):
+            mat.blend_method = "BLEND"
+    else:
+        nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    return mat
+
+
+# ── Primitive builders (always cleanly beveled / smooth) ──────────────────────
+def add_box(name, size, loc, mat, col, rot=(0, 0, 0), bevel=0.014, seg=2, parent=None):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, rotation=rot)
+    o = bpy.context.active_object
+    o.name = name
+    o.scale = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if bevel > 0.0:
+        set_bevel(o, bevel, seg)
+    set_smooth(o)
+    o.data.materials.append(mat)
+    link_obj(o, col)
+    if parent:
+        o.parent = parent
+    return o
+
+
+def add_cyl(name, r, h, loc, mat, col, rot=(0, 0, 0), verts=20, bevel=0.0, parent=None):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=h, location=loc, rotation=rot)
+    o = bpy.context.active_object
+    o.name = name
+    if bevel > 0.0:
+        set_bevel(o, bevel, 2)
+    set_smooth(o)
+    o.data.materials.append(mat)
+    link_obj(o, col)
+    if parent:
+        o.parent = parent
+    return o
+
+
+def add_cone(name, r1, r2, h, loc, mat, col, rot=(0, 0, 0), verts=20, parent=None):
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2, depth=h, location=loc, rotation=rot)
+    o = bpy.context.active_object
+    o.name = name
+    set_smooth(o)
+    o.data.materials.append(mat)
+    link_obj(o, col)
+    if parent:
+        o.parent = parent
+    return o
+
+
+def add_sphere(name, r, loc, mat, col, scale=(1, 1, 1), segs=22, rings=14, parent=None):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segs, ring_count=rings, radius=r, location=loc)
+    o = bpy.context.active_object
+    o.name = name
+    o.scale = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    set_smooth(o)
+    o.data.materials.append(mat)
+    link_obj(o, col)
+    if parent:
+        o.parent = parent
+    return o
+
+
+def add_torus(name, major_r, minor_r, loc, mat, col, rot=(0, 0, 0), maj_seg=32, min_seg=12, parent=None):
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=major_r, minor_radius=minor_r,
+        major_segments=maj_seg, minor_segments=min_seg,
+        location=loc, rotation=rot
+    )
+    o = bpy.context.active_object
+    o.name = name
+    set_smooth(o)
+    o.data.materials.append(mat)
+    link_obj(o, col)
+    if parent:
+        o.parent = parent
+    return o
+
+
+def add_coil_spring(name, radius, wire_r, turns, height, loc, mat, col, parent=None):
+    """True 3D helical brass spring curve converted to mesh."""
+    curve = bpy.data.curves.new(name + "_curve", "CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_depth = wire_r
+    curve.bevel_resolution = 4
+    spl = curve.splines.new("POLY")
+    steps = turns * 14
+    spl.points.add(steps)
+    for i in range(steps + 1):
+        t = i / steps
+        ang = t * turns * math.tau
+        spl.points[i].co = (math.cos(ang) * radius, math.sin(ang) * radius, -t * height, 1.0)
+    o = bpy.data.objects.new(name, curve)
+    o.location = loc
+    o.data.materials.append(mat)
+    link_obj(o, col)
+    if parent:
+        o.parent = parent
+    return o
+
+
+def add_empty(name, loc=(0, 0, 0), parent=None, col=None):
+    e = bpy.data.objects.new(name, None)
+    e.location = loc
+    if col:
+        col.objects.link(e)
+    else:
+        bpy.context.scene.collection.objects.link(e)
+    if parent:
+        e.parent = parent
+    return e
+
+
+def add_text_3d(name, body, size, depth, loc, rot, mat, col, align="CENTER", parent=None):
+    tc = bpy.data.curves.new(name + "_txt", "FONT")
+    tc.body = body
+    tc.size = size
+    tc.extrude = depth
+    tc.bevel_depth = 0.005
+    tc.align_x = align
+    tc.align_y = "CENTER"
+    o = bpy.data.objects.new(name, tc)
+    o.location = loc
+    o.rotation_euler = rot
+    o.data.materials.append(mat)
+    link_obj(o, col)
+    if parent:
+        o.parent = parent
+    return o
+
+
+# ── Sculpted Stylized Character Builder (Lockopia-quality rounded toon rig) ────
+def build_character(name, col, shirt_mat, pants_mat, skin_mat, shoe_mat,
+                    hat_kind="cap", hat_mat=None, hair_mat=None, vest_mat=None,
+                    eye_mat=None, ink_mat=None, mouth_mat=None, loc=(0, 0, 0), rot_z=0.0):
+    root = add_empty(f"{name}_root", loc=loc, col=col)
+    root.rotation_euler = (0, 0, rot_z)
+
+    # Legs (rounded hip -> thigh -> knee -> calf -> sculpted sneaker)
+    parts = {"root": root}
+    for side, sx in (("L", -0.105), ("R", 0.105)):
+        hip = add_empty(f"{name}_hip_{side}", loc=(sx, 0, 0.78), parent=root, col=col)
+        add_cyl(f"{name}_thigh_{side}", 0.072, 0.34, (0, 0, -0.17), pants_mat, col, verts=16, bevel=0.015, parent=hip)
+        knee = add_empty(f"{name}_knee_{side}", loc=(0, 0, -0.34), parent=hip, col=col)
+        add_sphere(f"{name}_kneecap_{side}", 0.068, (0, 0, 0), pants_mat, col, segs=14, rings=10, parent=knee)
+        add_cyl(f"{name}_shin_{side}", 0.062, 0.34, (0, 0, -0.17), pants_mat, col, verts=16, bevel=0.012, parent=knee)
+        # Sculpted rounded shoe facing -Y (front toward viewer in Three coords)
+        add_sphere(f"{name}_shoe_{side}", 0.076, (0, -0.052, -0.385), shoe_mat, col, scale=(0.95, 1.55, 0.62), parent=knee)
+        add_cyl(f"{name}_sole_{side}", 0.068, 0.025, (0, -0.048, -0.42), ink_mat, col, verts=16, parent=knee)
+        parts[f"hip_{side}"] = hip
+        parts[f"knee_{side}"] = knee
+
+    # Pelvis & tapered smooth torso
+    hips = add_sphere(f"{name}_pelvis", 0.175, (0, 0, 0.80), pants_mat, col, scale=(1.12, 0.76, 0.62), parent=root)
+    torso_piv = add_empty(f"{name}_torso_piv", loc=(0, 0, 0.86), parent=root, col=col)
+    parts["torso"] = torso_piv
+
+    # Tapered rounded chest using cylinder + shoulder dome
+    add_cyl(f"{name}_chest", 0.185, 0.44, (0, 0, 0.25), shirt_mat, col, verts=20, bevel=0.04, parent=torso_piv)
+    add_sphere(f"{name}_shoulders", 0.215, (0, 0, 0.44), shirt_mat, col, scale=(1.12, 0.74, 0.62), parent=torso_piv)
+    add_torus(f"{name}_collar", 0.088, 0.019, (0, 0, 0.50), shirt_mat, col, maj_seg=20, min_seg=10, parent=torso_piv)
+
+    # Optional orange builder hi-vis safety vest with silver reflective stripes!
+    if vest_mat is not None:
+        add_cyl(f"{name}_vest", 0.198, 0.40, (0, 0, 0.26), vest_mat, col, verts=20, bevel=0.02, parent=torso_piv)
+        refl_mat = make_toon_mat("VestReflect", "#e5edf5", roughness=0.25, spec=0.65, emit_hex="#e2ecf8", emit_strength=0.18)
+        for rz in (0.17, 0.27):
+            add_torus(f"{name}_refl_{rz:.2f}", 0.199, 0.012, (0, 0, rz), refl_mat, col, maj_seg=24, min_seg=8, parent=torso_piv)
+
+    # Neck + sculpted rounded head
+    add_cyl(f"{name}_neck", 0.068, 0.11, (0, 0, 0.54), skin_mat, col, verts=16, parent=torso_piv)
+    head_piv = add_empty(f"{name}_head_piv", loc=(0, 0, 0.72), parent=torso_piv, col=col)
+    parts["head"] = head_piv
+
+    # Smooth rounded oval head (slightly taller jaw)
+    add_sphere(f"{name}_head", 0.195, (0, 0, 0.01), skin_mat, col, scale=(0.94, 0.96, 1.07), segs=28, rings=18, parent=head_piv)
+    # Ears
+    for side, sx in (("L", -0.178), ("R", 0.178)):
+        add_sphere(f"{name}_ear_{side}", 0.044, (sx, 0.015, 0.0), skin_mat, col, scale=(0.55, 0.85, 1.15), parent=head_piv)
+    # Sculpted rounded nose (front is -Y)
+    add_sphere(f"{name}_nose", 0.032, (0, -0.188, -0.015), skin_mat, col, scale=(0.85, 1.15, 0.95), parent=head_piv)
+
+    # Expressive curved eyes (glint + iris!) facing -Y
+    white_mat = make_toon_mat("EyeWhite", "#f9fbff", roughness=0.22, spec=0.55)
+    for side, sx in (("L", -0.068), ("R", 0.068)):
+        add_sphere(f"{name}_eye_w_{side}", 0.033, (sx, -0.168, 0.035), white_mat, col, scale=(0.9, 0.55, 1.1), parent=head_piv)
+        p = add_sphere(f"{name}_pupil_{side}", 0.018, (sx, -0.186, 0.034), eye_mat, col, scale=(0.95, 0.55, 1.1), parent=head_piv)
+        parts[f"pupil_{side}"] = p
+        br = add_box(f"{name}_brow_{side}", (0.062, 0.02, 0.016), (sx, -0.178, 0.082), ink_mat, col, bevel=0.005, seg=1, parent=head_piv)
+        parts[f"brow_{side}"] = br
+
+    # Expressive mouth strip
+    mouth = add_box(f"{name}_mouth", (0.072, 0.018, 0.018), (0, -0.178, -0.075), mouth_mat, col, bevel=0.006, seg=1, parent=head_piv)
+    parts["mouth"] = mouth
+
+    # Hair / Cap / Hardhat / Beanie
+    if hat_kind == "cap" and hat_mat is not None:
+        add_sphere(f"{name}_cap_dome", 0.205, (0, 0.01, 0.078), hat_mat, col, scale=(0.96, 1.0, 0.68), segs=24, rings=14, parent=head_piv)
+        # Curved rounded baseball visor!
+        bill = add_cyl(f"{name}_cap_bill", 0.145, 0.024, (0, -0.16, 0.065), hat_mat, col, rot=(0.14, 0, 0), verts=20, bevel=0.008, parent=head_piv)
+        bill.scale = (1.0, 1.15, 1.0)
+        add_sphere(f"{name}_cap_btn", 0.022, (0, 0.01, 0.215), hat_mat, col, parent=head_piv)
+        if hair_mat is not None:
+            add_sphere(f"{name}_hair_back", 0.18, (0, 0.07, -0.01), hair_mat, col, scale=(0.98, 0.72, 0.65), parent=head_piv)
+    elif hat_kind == "beanie" and hat_mat is not None:
+        add_sphere(f"{name}_beanie", 0.208, (0, 0.01, 0.095), hat_mat, col, scale=(0.96, 0.99, 0.78), segs=24, rings=14, parent=head_piv)
+        add_torus(f"{name}_beanie_cuff", 0.188, 0.036, (0, 0.008, 0.07), hat_mat, col, maj_seg=24, min_seg=10, parent=head_piv)
+    elif hat_kind == "hardhat" and hat_mat is not None:
+        add_sphere(f"{name}_hhat", 0.222, (0, 0.005, 0.092), hat_mat, col, scale=(0.98, 1.02, 0.74), segs=24, rings=14, parent=head_piv)
+        brim = add_torus(f"{name}_hhat_brim", 0.208, 0.026, (0, -0.02, 0.062), hat_mat, col, maj_seg=24, min_seg=10, parent=head_piv)
+        brim.scale = (1.0, 1.12, 0.55)
+        add_box(f"{name}_hhat_ridge", (0.042, 0.24, 0.04), (0, 0.0, 0.23), hat_mat, col, bevel=0.012, parent=head_piv)
+    elif hair_mat is not None:
+        add_sphere(f"{name}_hair", 0.204, (0, 0.02, 0.07), hair_mat, col, scale=(0.97, 1.0, 0.72), parent=head_piv)
+
+    # Articulated arms (shoulder -> upper arm -> elbow -> forearm -> sculpted hand + thumb)
+    for side, sx in (("L", -0.25), ("R", 0.25)):
+        sh = add_empty(f"{name}_sh_{side}", loc=(sx, 0, 0.44), parent=torso_piv, col=col)
+        add_sphere(f"{name}_deltoid_{side}", 0.068, (0, 0, 0), shirt_mat, col, parent=sh)
+        add_cyl(f"{name}_uarm_{side}", 0.056, 0.26, (0, 0, -0.13), shirt_mat, col, verts=16, bevel=0.012, parent=sh)
+        el = add_empty(f"{name}_el_{side}", loc=(0, 0, -0.26), parent=sh, col=col)
+        add_sphere(f"{name}_elbow_{side}", 0.052, (0, 0, 0), skin_mat, col, parent=el)
+        add_cyl(f"{name}_farm_{side}", 0.048, 0.24, (0, 0, -0.12), skin_mat, col, verts=16, bevel=0.01, parent=el)
+        hand = add_empty(f"{name}_hand_{side}", loc=(0, 0, -0.25), parent=el, col=col)
+        add_sphere(f"{name}_palm_{side}", 0.054, (0, 0, 0), skin_mat, col, scale=(0.88, 0.75, 1.05), parent=hand)
+        add_sphere(f"{name}_thumb_{side}", 0.024, (-0.038 if side == "R" else 0.038, -0.028, 0.012), skin_mat, col, scale=(0.8, 1.2, 0.8), parent=hand)
+        parts[f"sh_{side}"] = sh
+        parts[f"el_{side}"] = el
+        parts[f"hand_{side}"] = hand
+
+    return parts
+
+
+# ── Main Scene Construction ────────────────────────────────────────────────────
+def build_scene(args):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.fps = args.fps
+    scene.render.resolution_x = args.width
+    scene.render.resolution_y = args.height
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+
+    # Choose EEVEE Next (4.2) or legacy EEVEE (4.0)
+    avail = {e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
+    if "BLENDER_EEVEE_NEXT" in avail:
+        scene.render.engine = "BLENDER_EEVEE_NEXT"
+    else:
+        scene.render.engine = "BLENDER_EEVEE"
+
+    eevee = scene.eevee
+    if hasattr(eevee, "taa_render_samples"):
+        eevee.taa_render_samples = args.samples
+    if hasattr(eevee, "use_raytracing"):
+        eevee.use_raytracing = False  # Keep CPU llvmpipe fast & noise-free
+    if hasattr(eevee, "use_gtao"):
+        eevee.use_gtao = True
+    if hasattr(eevee, "shadow_ray_count"):
+        eevee.shadow_ray_count = 1
+    if hasattr(eevee, "shadow_step_count"):
+        eevee.shadow_step_count = 4
+    if hasattr(eevee, "use_shadows"):
+        eevee.use_shadows = True
+
+    # Tier 6: AgX / Filmic color management
+    vt_names = {i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items}
+    scene.view_settings.view_transform = "AgX" if "AgX" in vt_names else "Filmic"
+    try:
+        scene.view_settings.look = "AgX - Medium High Contrast" if "AgX" in vt_names else "Medium High Contrast"
+    except Exception:
+        scene.view_settings.look = "None"
+    scene.view_settings.exposure = 0.08
+
+    # Collections: main geometry gets Freestyle ink lines; VFX stays clean & luminous!
+    col_world = make_col("World")
+    col_atm = make_col("ATM")
+    col_chars = make_col("Chars")
+    col_sub = make_col("Subsurface")
+    col_vfx = make_col("VFX")
+
+    # ── Tier 1: True Freestyle Crease + Silhouette Ink Lines! ──
+    scene.render.use_freestyle = True
+    scene.render.line_thickness_mode = "ABSOLUTE"
+    scene.render.line_thickness = 2.35
+    vl = scene.view_layers[0]
+    vl.use_freestyle = True
+    fs = vl.freestyle_settings
+    fs.crease_angle = math.radians(134)
+    ls = fs.linesets.new("LockopiaInk")
+    ls.select_silhouette = True
+    ls.select_border = True
+    ls.select_crease = True
+    ls.select_contour = True
+    ls.select_external_contour = True
+    ls.select_by_collection = True
+    ls.collection = col_vfx
+    ls.collection_negation = "EXCLUSIVE"
+    ls.linestyle.color = (0.045, 0.052, 0.072)
+    ls.linestyle.thickness = 2.35
+    ls.linestyle.alpha = 0.94
+
+    # ── Tier 6: Compositor Bloom/Glare + Subtle Vignette ──
+    scene.use_nodes = True
+    cnt = scene.node_tree
+    cnt.nodes.clear()
+    rl = cnt.nodes.new("CompositorNodeRLayers")
+    rl.location = (-360, 0)
+    glare = cnt.nodes.new("CompositorNodeGlare")
+    glare.location = (-80, 0)
+    glare.glare_type = "FOG_GLOW"
+    glare.quality = "MEDIUM"
+    glare.threshold = 1.15
+    glare.size = 6
+    glare.mix = -0.68
+    comp = cnt.nodes.new("CompositorNodeComposite")
+    comp.location = (220, 0)
+    cnt.links.new(rl.outputs["Image"], glare.inputs["Image"])
+    cnt.links.new(glare.outputs["Image"], comp.inputs["Image"])
+
+    # ── World Sky (animated smoothly over emotional lighting arc!) ──
+    world = bpy.data.worlds.new("SkyWorld")
+    scene.world = world
+    world.use_nodes = True
+    wnt = world.node_tree
+    wnt.nodes.clear()
+    wout = wnt.nodes.new("ShaderNodeOutputWorld")
+    bg = wnt.nodes.new("ShaderNodeBackground")
+    bg.inputs["Color"].default_value = hex_rgba("#6bbcf0")
+    bg.inputs["Strength"].default_value = 0.95
+    wnt.links.new(bg.outputs["Background"], wout.inputs["Surface"])
+
+    # ── Tier 1: Three-Point Lighting Rig (Key Sun + Cool Sky Fill + Rim Light) ──
+    def add_sun(name, energy, color_hex, rot, angle_deg=4.5):
+        ld = bpy.data.lights.new(name, "SUN")
+        ld.energy = energy
+        ld.color = hex_rgb(color_hex)
+        ld.angle = math.radians(angle_deg)
+        lo = bpy.data.objects.new(name, ld)
+        lo.rotation_euler = rot
+        scene.collection.objects.link(lo)
+        return lo, ld
+
+    key_obj, key_lt = add_sun("KeySun", 3.4, "#fff6e5", (math.radians(48), math.radians(16), math.radians(32)), 5.5)
+    fill_obj, fill_lt = add_sun("FillSun", 0.95, "#b7dcff", (math.radians(122), math.radians(-18), math.radians(-145)), 24.0)
+    rim_obj, rim_lt = add_sun("RimSun", 1.15, "#e6f3ff", (math.radians(65), math.radians(12), math.radians(170)), 14.0)
+
+    # Local night streetlamp + alarm + torch point lights
+    def add_point(name, energy, color_hex, loc, radius=0.22):
+        ld = bpy.data.lights.new(name, "POINT")
+        ld.energy = energy
+        ld.color = hex_rgb(color_hex)
+        ld.shadow_soft_size = radius
+        lo = bpy.data.objects.new(name, ld)
+        lo.location = loc
+        scene.collection.objects.link(lo)
+        return lo, ld
+
+    lamp_obj, lamp_lt = add_point("StreetLampPt", 0.0, "#ffd99a", tv((-2.35, 3.85, 1.35)), 0.35)
+    alarm_obj, alarm_lt = add_point("AlarmPt", 0.0, "#ff2638", tv((0.0, 1.9, 0.9)), 0.25)
+    torch_obj, torch_lt = add_point("TorchPt", 0.0, "#ff8c1a", tv((0.18, 1.04, 0.56)), 0.18)
+
+    # ── Palette (Tier 2: Procedural PBR-Cel Hybrid Materials) ──
+    M = {
+        "ink": make_toon_mat("Ink", "#0d0f14", roughness=0.9, spec=0.05),
+        "stone": make_toon_mat("Stone", "#ebe4d8", roughness=0.78, bump_scale=24, bump_strength=0.06),
+        "stone_dark": make_toon_mat("StoneDark", "#c9bfb0", roughness=0.82, bump_scale=18, bump_strength=0.07),
+        "navy": make_toon_mat("BankNavy", "#1b365d", roughness=0.48, spec=0.35),
+        "gold": make_toon_mat("Gold", "#f5be3b", roughness=0.28, metallic=0.85, spec=0.75),
+        "glass": make_toon_mat("Glass", "#8fd3fa", roughness=0.12, spec=0.9, alpha=0.34),
+        "glass_relock": make_toon_mat("GlassRelock", "#92e8ff", roughness=0.08, spec=0.95, alpha=0.68, emit_hex="#6be2ff", emit_strength=0.28),
+        "asphalt": make_toon_mat("Asphalt", "#343b47", roughness=0.88, bump_scale=35, bump_strength=0.11),
+        "sidewalk": make_toon_mat("Sidewalk", "#cfd4dc", roughness=0.84, bump_scale=22, bump_strength=0.07),
+        "line_w": make_toon_mat("LineWhite", "#f1f5f9", roughness=0.75),
+        "line_y": make_toon_mat("LineYellow", "#facc15", roughness=0.72),
+        "concrete": make_toon_mat("Concrete", "#8f96a3", roughness=0.88, bump_scale=42, bump_strength=0.14),
+        "earth": make_toon_mat("Earth", "#6d5239", roughness=0.95, bump_scale=30, bump_strength=0.18),
+        "steel": make_toon_mat("Steel", "#687382", roughness=0.34, metallic=0.78, spec=0.65),
+        "steel_dk": make_toon_mat("SteelDk", "#2d3540", roughness=0.42, metallic=0.68, spec=0.55),
+        "chrome": make_toon_mat("Chrome", "#d9e1eb", roughness=0.18, metallic=0.95, spec=0.95),
+        "brass": make_toon_mat("Brass", "#d9a543", roughness=0.28, metallic=0.85, spec=0.8),
+        "atm_body": make_toon_mat("AtmBody", "#234e80", roughness=0.38, spec=0.45),
+        "atm_front": make_toon_mat("AtmFront", "#e2e7ef", roughness=0.42, spec=0.35),
+        "atm_screen": make_toon_mat("AtmScreen", "#25c2f0", roughness=0.18, emit_hex="#27ccf7", emit_strength=1.55),
+        "atm_red": make_toon_mat("AtmRed", "#ef4444", roughness=0.38, spec=0.4),
+        "atm_green": make_toon_mat("AtmGreen", "#22c55e", roughness=0.36, spec=0.4),
+        "bill": make_toon_mat("BillGreen", "#3db85d", roughness=0.68, bump_scale=16, bump_strength=0.05),
+        "truck": make_toon_mat("TruckRed", "#cf3438", roughness=0.34, metallic=0.18, spec=0.62),
+        "truck_bg": make_toon_mat("BgCarBlue", "#3a78b8", roughness=0.36, spec=0.55),
+        "tire": make_toon_mat("Tire", "#22262e", roughness=0.88),
+        "tree_leaf": make_toon_mat("Leaf", "#3ea357", roughness=0.72, bump_scale=14, bump_strength=0.08),
+        "tree_leaf2": make_toon_mat("Leaf2", "#51ba65", roughness=0.72, bump_scale=14, bump_strength=0.08),
+        "bark": make_toon_mat("Bark", "#6f4f35", roughness=0.88, bump_scale=22, bump_strength=0.12),
+        "hydrant": make_toon_mat("Hydrant", "#e03a3a", roughness=0.36, spec=0.55),
+        "bollard": make_toon_mat("Bollard", "#f2b824", roughness=0.4, spec=0.5),
+        "skin": make_toon_mat("Skin", "#f0b992", roughness=0.58, spec=0.22),
+        "skin_alt": make_toon_mat("SkinAlt", "#d89c74", roughness=0.60, spec=0.22),
+        "black_shirt": make_toon_mat("BlackShirt", "#1a1f28", roughness=0.76, bump_scale=28, bump_strength=0.05),
+        "jeans": make_toon_mat("Jeans", "#2c4c7c", roughness=0.82, bump_scale=24, bump_strength=0.05),
+        "khakis": make_toon_mat("Khakis", "#b8a07a", roughness=0.78),
+        "thief_stripe": make_stripes_mat("ThiefStripe", "#191c22", "#f1f4f9", scale=6.2),
+        "thief_pants": make_toon_mat("ThiefPants", "#1e222b", roughness=0.82),
+        "vest_orange": make_toon_mat("VestOrange", "#f97316", roughness=0.62),
+        "hardhat": make_toon_mat("Hardhat", "#facc15", roughness=0.32, spec=0.62),
+        "shoe_w": make_toon_mat("ShoeWhite", "#f1f5f9", roughness=0.58),
+        "shoe_dk": make_toon_mat("ShoeDk", "#22262f", roughness=0.65),
+        "hair_br": make_toon_mat("HairBr", "#3d2a1d", roughness=0.78),
+        "cap_blk": make_toon_mat("CapBlk", "#181d26", roughness=0.68),
+        "mouth": make_toon_mat("Mouth", "#6b2626", roughness=0.7),
+        "city_a": make_toon_mat("CityA", "#7fa0be", roughness=0.78),
+        "city_b": make_toon_mat("CityB", "#9bb3c9", roughness=0.78),
+        "city_c": make_toon_mat("CityC", "#b3c3d4", roughness=0.78),
+        "lamp_glow": make_emissive_mat("LampGlow", "#ffe4a0", strength=4.2),
+        "spark": make_emissive_mat("Spark", "#ffd14a", strength=8.5),
+        "flame_out": make_emissive_mat("FlameOut", "#ff6e1a", strength=7.5, alpha=0.88),
+        "flame_in": make_emissive_mat("FlameIn", "#fff0a6", strength=12.0),
+        "rf_cyan": make_emissive_mat("RfCyan", "#28e3ff", strength=4.5, alpha=0.78),
+        "emi_orange": make_emissive_mat("EmiOrange", "#ff771c", strength=4.8, alpha=0.82),
+        "ink_splat": make_toon_mat("InkSplat", "#d926c4", roughness=0.22, spec=0.75, emit_hex="#e635cf", emit_strength=0.65),
+        "alarm_red": make_emissive_mat("AlarmRed", "#ff2638", strength=5.8),
+        "pass_green": make_emissive_mat("PassGreen", "#22e66b", strength=4.5),
+        "shock_yellow": make_toon_mat("ShockYel", "#facc15", roughness=0.35, emit_hex="#facc15", emit_strength=0.45),
+        "skimmer": make_toon_mat("Skimmer", "#c9382e", roughness=0.32, spec=0.6),
+        "card_blue": make_toon_mat("CardBlue", "#2563eb", roughness=0.28, spec=0.68),
+        "extra_shirt": make_toon_mat("ExtraShirt", "#0ea5a8", roughness=0.72),
+        "heat_glow": make_emissive_mat("HeatGlow", "#ff5e12", strength=6.5, alpha=0.92),
+    }
+
+    # ── Ground, Sidewalk, Crosswalk & Bank Corner Building ──
+    add_box("Road", (36.0, 26.0, 0.2), tv((0, -0.11, 10.5)), M["asphalt"], col_world, bevel=0.0)
+    # Crosswalk stripes
+    for i in range(6):
+        add_box(f"XWalk_{i}", (0.85, 2.35, 0.02), tv((-4.0 + i * 1.6, 0.01, 4.15)), M["line_w"], col_world, bevel=0.005)
+    # Dashed yellow center line
+    for i in range(5):
+        add_box(f"YLine_{i}", (1.9, 0.22, 0.02), tv((-7.5 + i * 3.8, 0.012, 7.3)), M["line_y"], col_world, bevel=0.004)
+
+    # Sidewalk slabs (with beveled curb seam around ATM so subsurface cutaway opens cleanly!)
+    sidewalk_parts = [
+        ("SW_Left", (8.0, 5.2, 0.18), (-4.75, -0.09, -0.6)),
+        ("SW_Right", (8.0, 5.2, 0.18), (4.75, -0.09, -0.6)),
+        ("SW_Back", (1.6, 3.2, 0.18), (0.0, -0.09, -1.75)),
+    ]
+    for nm, sz, p in sidewalk_parts:
+        add_box(nm, sz, tv(p), M["sidewalk"], col_world, bevel=0.02)
+    sw_front = add_box("SW_Front", (1.6, 2.15, 0.18), tv((0.0, -0.09, 1.05)), M["sidewalk"], col_world, bevel=0.02)
+
+    # Bank Building (with recessed glass lobby + cornice + extruded 3D "BANK" sign)
+    add_box("BankBack", (9.2, 3.2, 6.2), tv((0.0, 3.1, -3.55)), M["stone"], col_world, bevel=0.04)
+    add_box("BankLeftWall", (2.6, 2.4, 6.2), tv((-3.3, 3.1, -1.95)), M["stone"], col_world, bevel=0.04)
+    add_box("BankRightWall", (2.6, 2.4, 6.2), tv((3.3, 3.1, -1.95)), M["stone"], col_world, bevel=0.04)
+    add_box("BankHeader", (9.6, 3.4, 2.3), tv((0.0, 5.15, -2.05)), M["stone"], col_world, bevel=0.04)
+    add_box("BankCornice", (10.1, 3.85, 0.42), tv((0.0, 6.45, -2.05)), M["stone_dark"], col_world, bevel=0.04)
+    add_box("BankPlinth", (9.5, 0.65, 0.72), tv((0.0, 0.36, -0.82)), M["stone_dark"], col_world, bevel=0.02)
+    # Recessed lobby floor & teller counter behind ATM/doors
+    add_box("LobbyFloor", (4.8, 2.5, 0.18), tv((0.0, 0.08, -2.1)), M["stone_dark"], col_world, bevel=0.0)
+    add_box("LobbyCounter", (3.1, 0.6, 1.05), tv((0.0, 0.6, -2.7)), M["navy"], col_world, bevel=0.03)
+    # Glass bank facade & brass double-door handles
+    add_box("LobbyGlass", (4.2, 0.08, 3.4), tv((0.0, 1.9, -1.2)), M["glass"], col_world, bevel=0.0)
+    for mx in (-2.05, 0.0, 2.05):
+        add_box(f"Mullion_{mx}", (0.14, 0.18, 3.5), tv((mx, 1.9, -1.18)), M["navy"], col_world, bevel=0.01)
+    # Side windows with frames
+    for wx in (-3.3, 3.3):
+        add_box(f"Win_{wx}", (1.35, 0.12, 1.75), tv((wx, 2.35, -0.78)), M["glass"], col_world, bevel=0.0)
+        add_box(f"WinSill_{wx}", (1.58, 0.24, 0.14), tv((wx, 1.44, -0.78)), M["stone_dark"], col_world, bevel=0.02)
+        add_box(f"WinTop_{wx}", (1.58, 0.24, 0.14), tv((wx, 3.26, -0.78)), M["stone_dark"], col_world, bevel=0.02)
+    # Navy fascia + extruded 3D golden "BANK" letters
+    add_box("BankSign", (5.6, 0.36, 1.08), tv((0.0, 4.45, -0.58)), M["navy"], col_world, bevel=0.04)
+    add_text_3d("BankSignText", "BANK", 0.68, 0.06, tv((0.0, 4.45, -0.37)), (math.radians(90), 0, 0), M["gold"], col_world)
+
+    # Rooftop corner security dome cam + AC unit
+    add_cyl("SecCamMount", 0.06, 0.28, tv((1.55, 3.35, -0.55)), M["steel_dk"], col_world)
+    add_sphere("SecCamDome", 0.13, tv((1.55, 3.18, -0.55)), M["ink"], col_world)
+    add_box("RoofAC", (1.6, 1.2, 0.78), tv((-2.5, 6.95, -2.5)), M["concrete"], col_world, bevel=0.03)
+
+    # Street props (lived-in world!)
+    # Bollards
+    for bx in (-1.45, 1.45, -2.75, 2.75):
+        add_cyl(f"Bollard_{bx}", 0.095, 0.88, tv((bx, 0.44, 1.45)), M["bollard"], col_world, bevel=0.02)
+        add_cyl(f"BollardCap_{bx}", 0.10, 0.08, tv((bx, 0.88, 1.45)), M["ink"], col_world)
+    # Streetlamp
+    add_cyl("LampPole", 0.075, 4.05, tv((-2.85, 2.02, 1.25)), M["steel_dk"], col_world, verts=16)
+    add_cyl("LampBase", 0.16, 0.45, tv((-2.85, 0.22, 1.25)), M["steel_dk"], col_world, verts=16, bevel=0.02)
+    add_box("LampArm", (0.78, 0.1, 0.1), tv((-2.50, 4.02, 1.25)), M["steel_dk"], col_world, bevel=0.02)
+    lamp_bulb = add_sphere("LampBulb", 0.16, tv((-2.25, 3.90, 1.25)), M["lamp_glow"], col_vfx, scale=(1.0, 1.0, 0.6))
+    # Red fire hydrant
+    add_cyl("HydrantBody", 0.12, 0.56, tv((2.35, 0.28, 1.45)), M["hydrant"], col_world, bevel=0.02)
+    add_sphere("HydrantDome", 0.125, tv((2.35, 0.56, 1.45)), M["hydrant"], col_world)
+    for hx in (-0.14, 0.14):
+        add_cyl(f"HydCap_{hx}", 0.045, 0.08, tv((2.35 + hx, 0.42, 1.45)), M["hydrant"], col_world, rot=(0, math.radians(90), 0))
+    # Stylized clustered park tree
+    add_cyl("TreeTrunk", 0.16, 1.9, tv((-4.5, 0.95, 0.35)), M["bark"], col_world, verts=12)
+    for i, (ox, oy, oz, rr, mat) in enumerate([
+        (0.0, 2.45, 0.0, 0.95, M["tree_leaf"]),
+        (-0.55, 2.15, 0.28, 0.68, M["tree_leaf2"]),
+        (0.58, 2.22, -0.18, 0.72, M["tree_leaf"]),
+        (0.05, 3.05, 0.12, 0.65, M["tree_leaf2"]),
+    ]):
+        add_sphere(f"TreeLeaf_{i}", rr, tv((-4.5 + ox, oy, 0.35 + oz)), mat, col_world, segs=18, rings=12)
+    # Distant city skyline blocks (atmospheric perspective)
+    for idx, (cx, cz, w, h, d, mc) in enumerate([
+        (-11.5, -10.5, 4.2, 11.5, 4.0, M["city_a"]),
+        (-6.0, -13.0, 5.0, 14.0, 4.5, M["city_b"]),
+        (0.5, -14.5, 5.5, 16.5, 4.5, M["city_c"]),
+        (7.5, -12.0, 4.8, 12.2, 4.2, M["city_a"]),
+        (12.2, -9.8, 4.0, 9.8, 4.0, M["city_b"]),
+    ]):
+        add_box(f"SkyBldg_{idx}", (w, d, h), tv((cx, h * 0.5 - 0.2, cz)), mc, col_world, bevel=0.05)
+    # Background parked blue sedan
+    bgcar = add_empty("BgCar", loc=tv((-6.8, 0.0, 4.9)), col=col_world)
+    add_box("BgCarBody", (2.6, 1.35, 0.62), tv((0, 0.52, 0)), M["truck_bg"], col_world, bevel=0.08, parent=bgcar)
+    add_box("BgCarCab", (1.45, 1.24, 0.54), tv((-0.15, 1.05, 0)), M["truck_bg"], col_world, bevel=0.08, parent=bgcar)
+    add_box("BgCarWin", (1.30, 1.28, 0.38), tv((-0.15, 1.05, 0)), M["glass"], col_world, bevel=0.02, parent=bgcar)
+    for wx in (-0.82, 0.82):
+        for wz in (-0.65, 0.65):
+            add_cyl(f"BgWheel_{wx}_{wz}", 0.28, 0.18, tv((wx, 0.28, wz)), M["tire"], col_world, rot=(math.radians(90), 0, 0), parent=bgcar)
+
+    # ── Subsurface Cutaway (reinforced concrete + steel rebar + 4 heavy anchor bolts!) ──
+    add_box("SubEarthL", (3.6, 2.2, 1.8), tv((-2.55, -1.02, -0.35)), M["earth"], col_sub, bevel=0.02)
+    add_box("SubEarthR", (3.6, 2.2, 1.8), tv((2.55, -1.02, -0.35)), M["earth"], col_sub, bevel=0.02)
+    add_box("SubSlab", (1.58, 1.55, 1.15), tv((0.0, -0.68, -0.1)), M["concrete"], col_sub, bevel=0.02)
+    # Steel rebar grid inside cutaway face
+    for rx in (-0.52, -0.26, 0.0, 0.26, 0.52):
+        add_cyl(f"RebarV_{rx}", 0.022, 1.0, tv((rx, -0.68, 0.69)), M["steel_dk"], col_sub, verts=10)
+    for ry in (-0.34, -0.62, -0.90):
+        add_cyl(f"RebarH_{ry}", 0.022, 1.38, tv((0.0, ry, 0.69)), M["steel_dk"], col_sub, rot=(0, math.radians(90), 0), verts=10)
+    # Steel base plate & 4 thick anchor bolts with hex nuts
+    add_box("BasePlate", (1.06, 0.94, 0.07), tv((0.0, -0.02, -0.05)), M["steel"], col_sub, bevel=0.01)
+    for bx in (-0.36, 0.36):
+        for bz in (-0.36, 0.26):
+            add_cyl(f"AnchorBolt_{bx}_{bz}", 0.048, 0.88, tv((bx, -0.44, bz)), M["chrome"], col_sub, verts=12)
+            add_cyl(f"AnchorNut_{bx}_{bz}", 0.078, 0.07, tv((bx, 0.03, bz)), M["brass"], col_sub, verts=6)
+            add_cyl(f"AnchorHook_{bx}_{bz}", 0.068, 0.16, tv((bx, -0.82, bz)), M["steel_dk"], col_sub, rot=(0, math.radians(90), 0), verts=8)
+
+    # ── ATM Machine (Detachable plastic front armor + Steel Safe + Internal Vault Cutaway!) ──
+    atm_root = add_empty("ATM_root", loc=tv((0.0, 0.0, -0.05)), col=col_atm)
+    # Inner steel-and-concrete safe body (ALWAYS visible behind fake plastic shell!)
+    add_box("SafeOuter", (0.98, 0.78, 1.38), tv((0.0, 0.69, -0.04)), M["steel_dk"], col_atm, bevel=0.028, parent=atm_root)
+    add_box("SafeTopHead", (1.02, 0.82, 0.56), tv((0.0, 1.66, -0.04)), M["atm_body"], col_atm, bevel=0.032, parent=atm_root)
+    # Safe vault door (swings open smoothly to reveal cash cassettes & ink packs!)
+    safe_door_piv = add_empty("SafeDoorPiv", loc=tv((-0.44, 0.68, 0.34)), parent=atm_root, col=col_atm)
+    add_box("SafeDoorSlab", (0.88, 0.11, 1.24), tv((0.44, 0.0, 0.0)), M["steel"], col_atm, bevel=0.022, parent=safe_door_piv)
+    # 4-spoke safe handle wheel (twists ~18 deg resistance on JAM!)
+    wheel_piv = add_empty("WheelPiv", loc=tv((0.64, 0.0, 0.085)), parent=safe_door_piv, col=col_atm)
+    add_cyl("WheelHub", 0.065, 0.08, (0, 0, 0), M["chrome"], col_atm, rot=(math.radians(90), 0, 0), parent=wheel_piv)
+    for k in range(4):
+        ang = k * math.pi * 0.5
+        sp = add_cyl(f"WheelSpoke_{k}", 0.018, 0.24, (0, -0.035, 0), M["chrome"], col_atm, rot=(0, ang, 0), parent=wheel_piv)
+    # Top plastic armor shell (slides/pries forward at Frame 0 & peels away!)
+    front_shell = add_empty("FrontShell", loc=tv((0.0, 0.0, 0.36)), parent=atm_root, col=col_atm)
+    add_box("ShellPanel", (1.06, 0.12, 1.92), tv((0.0, 0.96, 0.0)), M["atm_front"], col_atm, bevel=0.032, parent=front_shell)
+    add_box("ShellTrim", (1.10, 0.08, 0.22), tv((0.0, 1.88, 0.02)), M["atm_body"], col_atm, bevel=0.022, parent=front_shell)
+    add_text_3d("AtmHeaderTxt", "ATM", 0.15, 0.015, tv((0.0, 1.88, 0.07)), (math.radians(90), 0, 0), M["line_w"], col_atm, parent=front_shell)
+    # Glowing ATM screen + recessed frame
+    add_box("ScreenBezel", (0.58, 0.06, 0.44), tv((-0.09, 1.44, 0.05)), M["ink"], col_atm, bevel=0.018, parent=front_shell)
+    add_box("ScreenGlow", (0.50, 0.02, 0.36), tv((-0.09, 1.44, 0.075)), M["atm_screen"], col_vfx, bevel=0.0, parent=front_shell)
+    # Keypad buttons
+    add_box("KeypadBase", (0.42, 0.05, 0.26), tv((-0.09, 1.06, 0.06)), M["steel_dk"], col_atm, bevel=0.012, parent=front_shell)
+    for r in range(3):
+        for c in range(4):
+            add_box(f"Key_{r}_{c}", (0.055, 0.03, 0.05), tv((-0.21 + c * 0.08, 1.13 - r * 0.07, 0.088)), M["line_w"], col_atm, bevel=0.008, parent=front_shell)
+    # Cash slot lip
+    add_box("CashSlot", (0.50, 0.06, 0.10), tv((-0.09, 0.80, 0.065)), M["ink"], col_atm, bevel=0.01, parent=front_shell)
+    # Card slot bezel (animatable jitter!)
+    card_bezel = add_empty("CardBezel", loc=tv((0.30, 1.22, 0.075)), parent=front_shell, col=col_atm)
+    add_box("BezelBody", (0.19, 0.11, 0.16), (0, 0, 0), M["atm_green"], col_atm, bevel=0.018, parent=card_bezel)
+    add_box("BezelSlot", (0.11, 0.06, 0.022), (0, -0.045, 0), M["ink"], col_atm, bevel=0.0, parent=card_bezel)
+    # Fake skimmer clip-on + blue chip card
+    skimmer_obj = add_box("FakeSkimmer", (0.21, 0.125, 0.175), tv((0.30, 1.22, 0.44)), M["skimmer"], col_atm, bevel=0.018)
+    card_obj = add_box("BankCard", (0.11, 0.17, 0.014), tv((0.30, 1.22, 0.62)), M["card_blue"], col_atm, bevel=0.004)
+
+    # ── Internal Relocker Vault Cutaway (Glass Plate + Shards + Coil Springs + Steel Pins!) ──
+    relock_root = add_empty("RelockRoot", loc=tv((0.0, 1.02, 0.44)), col=col_atm)
+    add_box("RelockFrame", (0.86, 0.20, 0.68), (0, 0, 0), M["steel_dk"], col_atm, bevel=0.015, parent=relock_root)
+    glass_plate = add_box("GlassPlate", (0.64, 0.03, 0.44), (0, -0.09, 0), M["glass_relock"], col_vfx, bevel=0.006, parent=relock_root)
+    # 12 flying 3D glass shards
+    rng = random.Random(42)
+    shards = []
+    for i in range(12):
+        sx = (i % 4 - 1.5) * 0.14
+        sz = (i // 4 - 1.0) * 0.12
+        sh = add_box(f"Shard_{i}", (0.12, 0.02, 0.10), (sx, -0.10, sz), M["glass_relock"], col_vfx, bevel=0.0, parent=relock_root)
+        shards.append((sh, Vector((sx, -0.10, sz)), Vector((rng.uniform(-0.7, 0.7), rng.uniform(-0.9, -0.2), rng.uniform(-0.4, 0.6))), Vector((rng.uniform(2, 6), rng.uniform(2, 6), rng.uniform(2, 6)))))
+    # 4 helical brass coil springs + machined steel lock pins shooting straight down into sockets!
+    pins = []
+    springs = []
+    for i in range(4):
+        px = -0.24 + i * 0.16
+        sp = add_coil_spring(f"Spring_{i}", 0.036, 0.009, 6, 0.20, (px, -0.02, 0.29), M["brass"], col_atm, parent=relock_root)
+        pn = add_cyl(f"LockPin_{i}", 0.024, 0.22, (px, -0.02, 0.05), M["chrome"], col_atm, verts=16, bevel=0.004, parent=relock_root)
+        add_cyl(f"PinSocket_{i}", 0.038, 0.12, (px, -0.02, -0.24), M["steel"], col_atm, verts=16, parent=relock_root)
+        springs.append(sp)
+        pins.append(pn)
+
+    # ── Shock Sensor Housing + Swinging Pendulum Gauge ──
+    shock_root = add_empty("ShockRoot", loc=tv((0.0, 1.50, 0.42)), col=col_atm)
+    add_cyl("ShockBody", 0.18, 0.09, (0, 0, 0), M["steel_dk"], col_atm, rot=(math.radians(90), 0, 0), bevel=0.015, parent=shock_root)
+    add_cyl("ShockFace", 0.15, 0.02, (0, -0.045, 0), M["shock_yellow"], col_atm, rot=(math.radians(90), 0, 0), parent=shock_root)
+    shock_needle = add_box("ShockNeedle", (0.02, 0.025, 0.12), (0, -0.06, 0.04), M["alarm_red"], col_vfx, bevel=0.003, parent=shock_root)
+    shock_led = add_sphere("ShockLED", 0.042, (0.12, -0.06, 0.12), M["alarm_red"], col_vfx, parent=shock_root)
+
+    # ── Open Vault Cash Cassette + Green Bill Stacks + Exploding Ink Packs! ──
+    cash_root = add_empty("CashRoot", loc=tv((0.0, 0.72, 0.36)), col=col_atm)
+    add_box("CashTrayBack", (0.76, 0.24, 0.48), tv((0.0, 0.06, -0.02)), M["steel_dk"], col_atm, bevel=0.015, parent=cash_root)
+    for ci, cz in enumerate((-0.05, 0.14)):
+        for bi in range(4):
+            add_box(f"Bills_{ci}_{bi}", (0.14, 0.22, 0.085), tv((-0.24 + bi * 0.16, -0.08 + ci * 0.22, 0.10)), M["bill"], col_atm, bevel=0.006, parent=cash_root)
+            add_box(f"Band_{ci}_{bi}", (0.045, 0.225, 0.09), tv((-0.24 + bi * 0.16, -0.08 + ci * 0.22, 0.10)), M["line_w"], col_atm, bevel=0.002, parent=cash_root)
+    ink_droplets = []
+    for i in range(28):
+        r = rng.uniform(0.032, 0.068)
+        d = add_sphere(f"InkDrop_{i}", r, (0, 0, 0), M["ink_splat"], col_vfx, segs=12, rings=8, parent=cash_root)
+        ang = rng.uniform(0, math.tau)
+        elev = rng.uniform(-0.35, 1.05)
+        spd = rng.uniform(0.42, 1.15)
+        ink_droplets.append((d, Vector((math.cos(ang) * spd, -abs(math.sin(ang)) * spd * 0.85, elev * spd))))
+
+    # ── Pickup Truck + Detachable Bumper + Chain Links ──
+    truck_root = add_empty("TruckRoot", loc=tv((0.0, 0.0, 3.8)), col=col_atm)
+    add_box("TruckBed", (1.62, 1.95, 0.68), tv((0.0, 0.86, -0.78)), M["truck"], col_atm, bevel=0.06, parent=truck_root)
+    add_box("TruckCab", (1.64, 1.65, 1.15), tv((0.0, 1.12, 0.92)), M["truck"], col_atm, bevel=0.08, parent=truck_root)
+    add_box("TruckWindshield", (1.44, 0.10, 0.56), tv((0.0, 1.38, 1.72)), M["glass"], col_atm, bevel=0.02, parent=truck_root)
+    add_box("TruckRearWin", (1.42, 0.08, 0.44), tv((0.0, 1.38, 0.10)), M["glass"], col_atm, bevel=0.02, parent=truck_root)
+    for wx in (-0.84, 0.84):
+        for wz in (-1.15, 1.18):
+            add_cyl(f"TruckWheel_{wx}_{wz}", 0.42, 0.28, tv((wx, 0.42, wz)), M["tire"], col_atm, rot=(0, math.radians(90), 0), verts=22, parent=truck_root)
+            add_cyl(f"TruckRim_{wx}_{wz}", 0.22, 0.30, tv((wx, 0.42, wz)), M["chrome"], col_atm, rot=(0, math.radians(90), 0), verts=14, parent=truck_root)
+    bumper = add_box("TruckBumper", (1.68, 0.20, 0.24), tv((0.0, 0.52, -1.82)), M["chrome"], col_atm, bevel=0.03, parent=truck_root)
+    # 12 steel chain links connecting ATM to truck bumper
+    chain_links = []
+    for i in range(12):
+        cl = add_torus(f"Chain_{i}", 0.082, 0.022, (0, 0, 0), M["steel"], col_atm,
+                       rot=(math.radians(90) if i % 2 == 0 else 0, math.radians(90) if i % 2 == 1 else 0, 0),
+                       maj_seg=14, min_seg=8)
+        chain_links.append(cl)
+
+    # ── Crowbar, Cutting Torch + Flame + Sparks, RF & EMI Rings ──
+    crowbar = add_cyl("Crowbar", 0.024, 0.72, (0, 0, 0), M["atm_red"], col_atm, verts=12)
+    torch_body = add_cyl("TorchBody", 0.038, 0.44, (0, 0, 0), M["steel_dk"], col_atm, rot=(math.radians(70), 0, 0), verts=14)
+    flame_out = add_cone("FlameOut", 0.065, 0.008, 0.32, (0, 0, 0), M["flame_out"], col_vfx, rot=(math.radians(-90), 0, 0))
+    flame_in = add_cone("FlameIn", 0.034, 0.004, 0.19, (0, 0, 0), M["flame_in"], col_vfx, rot=(math.radians(-90), 0, 0))
+    heat_pool = add_sphere("HeatPool", 0.14, tv((0.0, 1.02, 0.38)), M["heat_glow"], col_vfx, scale=(1.0, 0.25, 1.0))
+
+    sparks = []
+    for i in range(18):
+        sp = add_sphere(f"Spark_{i}", 0.024, (0, 0, 0), M["spark"], col_vfx, scale=(0.7, 2.2, 0.7), segs=8, rings=6)
+        ang = rng.uniform(0, math.tau)
+        elev = rng.uniform(-0.3, 0.9)
+        spd = rng.uniform(0.6, 1.8)
+        sparks.append((sp, Vector((math.cos(ang) * spd, -abs(math.sin(ang)) * spd, elev * spd)), rng.uniform(0, 1)))
+
+    # Color-coded invisible forces (Lockopia #7 rule: Cyan = RF, Orange = EMI jammer!)
+    rf_rings = [add_torus(f"RFRing_{i}", 0.16, 0.014, tv((0.30, 1.22, 0.46)), M["rf_cyan"], col_vfx, rot=(math.radians(90), 0, 0)) for i in range(3)]
+    emi_rings = [add_torus(f"EMIRing_{i}", 0.20, 0.022, tv((0.30, 1.22, 0.48)), M["emi_orange"], col_vfx, rot=(math.radians(90), 0, 0)) for i in range(3)]
+
+    # ── First-Person POV Hand (clipping fake skimmer on close-up shot!) ──
+    pov_hand = add_empty("POVHand", loc=tv((0.30, 1.18, 0.85)), col=col_chars)
+    add_cyl("POVForearm", 0.068, 0.48, (0.04, -0.24, -0.06), M["thief_stripe"], col_chars, rot=(math.radians(82), 0, math.radians(-12)), verts=16, parent=pov_hand)
+    add_sphere("POVWrist", 0.056, (0.0, -0.02, 0.0), M["skin"], col_chars, parent=pov_hand)
+    add_sphere("POVPatch", 0.065, (0.0, 0.06, 0.0), M["skin"], col_chars, scale=(1.05, 1.25, 0.65), parent=pov_hand)
+    for fi, fx in enumerate((-0.042, -0.014, 0.014, 0.042)):
+        add_cyl(f"POVFinger_{fi}", 0.015, 0.085, (fx, 0.135, 0.01), M["skin"], col_chars, rot=(math.radians(90), 0, 0), verts=10, parent=pov_hand)
+
+    # ── Stylized Sculpted Characters (Host, Thief, Orange-Vest Builder, Walking Extra!) ──
+    host = build_character("Host", col_chars, M["black_shirt"], M["jeans"], M["skin"], M["shoe_w"],
+                           hat_kind="cap", hat_mat=M["cap_blk"], hair_mat=M["hair_br"],
+                           eye_mat=M["ink"], ink_mat=M["ink"], mouth_mat=M["mouth"],
+                           loc=tv((0.92, 0.0, 0.55)), rot_z=math.radians(-28))
+    thief = build_character("Thief", col_chars, M["thief_stripe"], M["thief_pants"], M["skin_alt"], M["shoe_dk"],
+                            hat_kind="beanie", hat_mat=M["cap_blk"],
+                            eye_mat=M["ink"], ink_mat=M["ink"], mouth_mat=M["mouth"],
+                            loc=tv((-0.56, 0.0, 0.65)), rot_z=math.radians(30))
+    builder = build_character("Builder", col_chars, M["steel"], M["jeans"], M["skin"], M["shoe_dk"],
+                              hat_kind="hardhat", hat_mat=M["hardhat"], vest_mat=M["vest_orange"],
+                              eye_mat=M["ink"], ink_mat=M["ink"], mouth_mat=M["mouth"],
+                              loc=tv((-1.05, 0.0, 0.32)), rot_z=math.radians(22))
+    extra = build_character("Extra", col_chars, M["extra_shirt"], M["khakis"], M["skin"], M["shoe_w"],
+                            hat_kind="none", hair_mat=M["hair_br"],
+                            eye_mat=M["ink"], ink_mat=M["ink"], mouth_mat=M["mouth"],
+                            loc=tv((-4.5, 0.0, 2.0)), rot_z=math.radians(90))
+
+    # ── Camera with real focal length + subtle DoF (Tier 3!) ──
+    cam_data = bpy.data.cameras.new("MainCam")
+    cam_data.lens = 38.0
+    cam_data.sensor_width = 36.0
+    cam_data.clip_start = 0.08
+    cam_data.clip_end = 120.0
+    cam_data.dof.use_dof = True
+    cam_data.dof.aperture_fstop = 6.3
+    cam_obj = bpy.data.objects.new("MainCam", cam_data)
+    scene.collection.objects.link(cam_obj)
+    scene.camera = cam_obj
+
+    # ── Deterministic Per-Frame Animator (safe for parallel chunk splits!) ──
+    def set_vis(obj, show: bool):
+        obj.hide_render = not show
+        obj.hide_viewport = not show
+
+    def set_tree_vis(root_obj, show: bool):
+        set_vis(root_obj, show)
+        for ch in root_obj.children_recursive:
+            set_vis(ch, show)
+
+    def aim_camera(pos: Vector, tgt: Vector, focal: float):
+        cam_obj.location = pos
+        direction = tgt - pos
+        cam_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        cam_data.lens = focal
+        cam_data.dof.focus_distance = max(0.5, direction.length)
+
+    def pose_char(ch, sh_l=(0, 0, 0), sh_r=(0, 0, 0), el_l=(-0.4, 0, 0), el_r=(-0.4, 0, 0),
+                  torso=(0, 0, 0), head=(0, 0, 0), hip_l=(0, 0, 0), hip_r=(0, 0, 0),
+                  knee_l=(0, 0, 0), knee_r=(0, 0, 0), brow_ang=0.0):
+        ch["sh_L"].rotation_euler = sh_l
+        ch["sh_R"].rotation_euler = sh_r
+        ch["el_L"].rotation_euler = el_l
+        ch["el_R"].rotation_euler = el_r
+        ch["torso"].rotation_euler = torso
+        ch["head"].rotation_euler = head
+        ch["hip_L"].rotation_euler = hip_l
+        ch["hip_R"].rotation_euler = hip_r
+        ch["knee_L"].rotation_euler = knee_l
+        ch["knee_R"].rotation_euler = knee_r
+        ch["brow_L"].rotation_euler = (0, brow_ang, 0)
+        ch["brow_R"].rotation_euler = (0, -brow_ang, 0)
+
+    def update_scene(t: float):
+        # 1) Camera cut interpolation
+        shot = SHOTS[-1]
+        for s in SHOTS:
+            if s[0] <= t < s[1]:
+                shot = s
+                break
+        st = smooth((t - shot[0]) / max(0.01, shot[1] - shot[0]))
+        cpos = lerp_v(shot[2], shot[4], st)
+        ctgt = lerp_v(shot[3], shot[5], st)
+        aim_camera(tv(cpos), tv(ctgt), shot[6])
+
+        # 2) Lockopia Time-of-Day Emotional Lighting Arc!
+        #    0-24s: bright morning  |  24-42s: golden sunset  |  42-55s: dusk/night alarm  |  55-60s: victory morning!
+        if t < 24.0:
+            sky_c = hex_rgb("#6bbcf0")
+            key_c = hex_rgb("#fff6e5")
+            key_e, fill_e, rim_e = 3.4, 0.95, 1.15
+            sun_pitch = math.radians(48)
+            lamp_e = 0.0
+        elif t < 42.0:
+            k = smooth((t - 24.0) / 6.0)
+            sky_c = lerp_rgb(hex_rgb("#6bbcf0"), hex_rgb("#ea965d"), k)
+            key_c = lerp_rgb(hex_rgb("#fff6e5"), hex_rgb("#ffb066"), k)
+            key_e = lerp(3.4, 2.8, k)
+            fill_e = lerp(0.95, 0.72, k)
+            rim_e = lerp(1.15, 1.45, k)
+            sun_pitch = lerp(math.radians(48), math.radians(24), k)
+            lamp_e = lerp(0.0, 26.0, k)
+        elif t < T["loopIn"]:
+            k = smooth((t - 42.0) / 4.5)
+            sky_c = lerp_rgb(hex_rgb("#ea965d"), hex_rgb("#1c294a"), k)
+            key_c = lerp_rgb(hex_rgb("#ffb066"), hex_rgb("#8eb2ff"), k)
+            key_e = lerp(2.8, 1.15, k)
+            fill_e = lerp(0.72, 0.45, k)
+            rim_e = lerp(1.45, 1.55, k)
+            sun_pitch = math.radians(32)
+            lamp_e = lerp(26.0, 95.0, k)
+        else:
+            k = smooth((t - T["loopIn"]) / 3.0)
+            sky_c = lerp_rgb(hex_rgb("#1c294a"), hex_rgb("#73c2f5"), k)
+            key_c = lerp_rgb(hex_rgb("#8eb2ff"), hex_rgb("#fff7e8"), k)
+            key_e = lerp(1.15, 3.6, k)
+            fill_e = lerp(0.45, 1.05, k)
+            rim_e = lerp(1.55, 1.25, k)
+            sun_pitch = math.radians(46)
+            lamp_e = lerp(95.0, 0.0, k)
+
+        bg.inputs["Color"].default_value = (*sky_c, 1.0)
+        key_lt.color = key_c
+        key_lt.energy = key_e
+        fill_lt.energy = fill_e
+        rim_lt.energy = rim_e
+        key_obj.rotation_euler = (sun_pitch, math.radians(16), math.radians(32))
+        lamp_lt.energy = lamp_e
+
+        # 3) Walk background pedestrian extra continuously along sidewalk!
+        walk_x = -5.2 + (t * 0.65) % 10.4
+        extra["root"].location = tv((walk_x, 0.0, 1.85))
+        wc = math.sin(t * 6.5) * 0.42
+        pose_char(extra, hip_l=(wc, 0, 0), hip_r=(-wc, 0, 0),
+                  knee_l=(max(0, -wc) * 0.6, 0, 0), knee_r=(max(0, wc) * 0.6, 0, 0),
+                  sh_l=(-wc * 0.65, 0, 0), sh_r=(wc * 0.65, 0, 0))
+
+        # 4) Default stage visibilities
+        in_pry = t < T["vaultOut"]
+        in_truck = T["truckIn"] <= t < T["truckOut"]
+        in_sub = T["subIn"] <= t < T["subOut"]
+        in_torch = T["torchIn"] <= t < T["torchOut"]
+        in_glass = T["glassIn"] <= t < T["glassOut"]
+        in_vibe = T["vibeIn"] <= t < T["vibeOut"]
+        in_ink = T["inkIn"] <= t < T["inkOut"]
+        in_skim = T["skimIn"] <= t < T["skimOut"]
+        in_pov = T["skimIn"] <= t < wt(170)
+
+        # Subsurface sidewalk slab opens cleanly during anchor bolts shot
+        set_vis(sw_front, not in_sub)
+        set_tree_vis(truck_root, in_truck)
+        for cl in chain_links:
+            set_vis(cl, in_truck)
+        set_vis(crowbar, t < T["pryEnd"])
+        set_vis(torch_body, in_torch)
+        set_vis(flame_out, in_torch)
+        set_vis(flame_in, in_torch)
+        set_vis(heat_pool, in_torch)
+        set_tree_vis(relock_root, in_glass)
+        set_tree_vis(shock_root, in_vibe)
+        set_tree_vis(cash_root, in_ink)
+        set_vis(skimmer_obj, in_skim)
+        set_vis(card_obj, t >= T["cardIn"] and in_skim)
+        set_tree_vis(pov_hand, in_pov)
+
+        # 5) ATM Shell peel, safe door swing, handle jam twist, card bezel jitter!
+        pry_k = smooth((t - T["pryStart"]) / max(0.01, T["pryEnd"] - T["pryStart"])) if t >= T["pryStart"] else 0.0
+        if t < T["pryEnd"]:
+            # Frame 0 active pry jiggle!
+            jig = math.sin(t * 28.0) * 0.035 if t < T["vaultIn"] else 0.0
+            front_shell.location = tv((0.0, 0.0, 0.36 + pry_k * 0.28 + max(0, jig)))
+            front_shell.rotation_euler = (math.radians(-6.0 * pry_k - 3.5 * abs(jig)), 0, 0)
+        elif in_glass or in_vibe or in_ink:
+            front_shell.location = tv((0.0, 0.0, 1.35))
+            set_tree_vis(front_shell, False)
+        else:
+            front_shell.location = tv((0.0, 0.0, 0.36))
+            front_shell.rotation_euler = (0, 0, 0)
+            set_tree_vis(front_shell, True)
+
+        # Safe vault door opens for INK PACKS & relocker reveal (unobstructed cutaways!)
+        if in_ink:
+            open_k = smooth((t - T["inkIn"]) / 0.55)
+            set_tree_vis(safe_door_piv, True)
+            safe_door_piv.rotation_euler = (0, 0, math.radians(-115.0 * open_k))
+        elif in_glass:
+            set_tree_vis(safe_door_piv, True)
+            safe_door_piv.rotation_euler = (0, 0, math.radians(-108.0))
+        else:
+            set_tree_vis(safe_door_piv, True)
+            safe_door_piv.rotation_euler = (0, 0, 0)
+
+        # Safe wheel resistance twist (~18 deg) against jammed pins!
+        if t >= T["jamAt"] and in_glass:
+            twist = math.sin((t - T["jamAt"]) * 14.0) * math.radians(18.0) * clamp(1.0 - (t - T["jamAt"]) * 0.14)
+            wheel_piv.rotation_euler = (0, twist, 0)
+        else:
+            wheel_piv.rotation_euler = (0, 0, 0)
+
+        # 6) Pickup truck pulling + bumper snapping + chain whip!
+        if in_truck:
+            pull = smooth((t - T["truckIn"]) / max(0.1, T["snapAt"] - T["truckIn"]))
+            snapped = t >= T["snapAt"]
+            post_snap = max(0.0, t - T["snapAt"])
+            truck_z = 3.8 + pull * 1.15 + (post_snap * 1.65 if snapped else 0.0)
+            truck_root.location = tv((0.0, 0.0, truck_z))
+            if snapped:
+                bumper.location = tv((0.0, 0.52 + math.sin(post_snap * 9) * 0.18, -1.82 - min(1.4, post_snap * 1.6)))
+                bumper.rotation_euler = (math.radians(min(45, post_snap * 95)), math.radians(12), math.radians(24))
+            else:
+                bumper.location = tv((0.0, 0.52, -1.82))
+                bumper.rotation_euler = (0, 0, 0)
+            p_atm = Vector(tv((0.0, 0.52, 0.34)))
+            p_bmp = Vector(tv((0.0, 0.52, truck_z - 1.82 - (min(1.4, post_snap * 1.6) if snapped else 0.0))))
+            for i, cl in enumerate(chain_links):
+                f = (i + 0.5) / len(chain_links)
+                pt = p_atm.lerp(p_bmp, f)
+                if snapped:
+                    pt.z -= math.sin(f * math.pi) * min(0.55, post_snap * 1.1)
+                    pt.x += math.sin(post_snap * 18.0 + f * 7.0) * 0.14
+                else:
+                    pt.z -= math.sin(f * math.pi) * (0.28 * (1.0 - pull))
+                cl.location = pt
+
+        # 7) Crowbar prying right on Frame 0!
+        if t < T["pryEnd"]:
+            sw = math.sin(t * 16.0) * 0.24
+            crowbar.location = tv((-0.26, 1.06, 0.58))
+            crowbar.rotation_euler = (math.radians(22) + sw, math.radians(-18), math.radians(16))
+
+        # 8) Cutting torch flame + glow
+        if in_torch:
+            tk = smooth((t - T["torchIn"]) / max(0.1, T["torchOut"] - T["torchIn"]))
+            tx = -0.18 + tk * 0.36
+            torch_body.location = tv((tx + 0.18, 1.04, 0.62))
+            flame_out.location = tv((tx + 0.04, 1.02, 0.44))
+            flame_in.location = tv((tx + 0.02, 1.02, 0.42))
+            flick = 0.85 + 0.32 * math.sin(t * 48.0)
+            flame_out.scale = (flick, flick, 0.9 + 0.25 * math.cos(t * 52.0))
+            heat_pool.location = tv((tx, 1.02, 0.36))
+            torch_lt.energy = 65.0 * flick
+            torch_obj.location = tv((tx, 1.06, 0.52))
+        else:
+            torch_lt.energy = 0.0
+
+        # 9) Sparks for Frame 0 crowbar & cutting torch!
+        show_sparks = (t < T["pryEnd"]) or in_torch
+        for sp, vel, phase in sparks:
+            set_vis(sp, show_sparks)
+            if show_sparks:
+                u = ((t * 2.4 + phase) % 1.0)
+                origin = Vector(tv((-0.02, 1.05, 0.44))) if t < T["pryEnd"] else Vector(tv(((-0.18 + smooth((t - T["torchIn"]) / 3.0) * 0.36), 1.02, 0.40)))
+                sp.location = origin + Vector((vel.x * u * 0.65, -abs(vel.y) * u * 0.55, vel.z * u * 0.65 - 1.2 * u * u))
+                s = max(0.15, 1.0 - u)
+                sp.scale = (0.7 * s, 2.0 * s, 0.7 * s)
+
+        # 10) Glass relocker shatter + coil springs shooting 4 pins straight down!
+        if in_glass:
+            broken = t >= T["glassBreak"]
+            set_vis(glass_plate, not broken)
+            bt = max(0.0, t - T["glassBreak"])
+            for sh, base, vel, rvel in shards:
+                set_vis(sh, broken)
+                if broken:
+                    sh.location = base + Vector((vel.x * bt * 0.7, vel.y * bt * 0.65, vel.z * bt * 0.5 - 1.8 * bt * bt))
+                    sh.rotation_euler = (rvel.x * bt, rvel.y * bt, rvel.z * bt)
+            pk = smooth((t - T["pinsAt"]) / 0.38) if t >= T["pinsAt"] else 0.0
+            for i, (sp, pn) in enumerate(zip(springs, pins)):
+                sp.scale = (1.0, 1.0, lerp(1.0, 1.95, pk))
+                pn.location.z = lerp(0.05, -0.17, pk)
+
+        # 11) Shock sensor pendulum swing + red alarm bounce!
+        if in_vibe:
+            swing = math.sin(t * 22.0) * math.radians(58.0)
+            shock_needle.rotation_euler = (0, swing, 0)
+            alarm_lt.energy = 58.0 * (0.5 + 0.5 * math.sin(t * 16.0))
+        elif in_ink:
+            alarm_lt.energy = 45.0 * (0.5 + 0.5 * math.sin(t * 12.0))
+        else:
+            alarm_lt.energy = 0.0
+
+        # 12) Ink packs exploding magenta splatter across cash cassettes!
+        if in_ink:
+            ib = max(0.0, t - T["inkBurst"])
+            for d, vel in ink_droplets:
+                if ib > 0.0:
+                    set_vis(d, True)
+                    d.location = Vector((0.0, -0.10, 0.04)) + Vector((vel.x * min(ib, 0.85), vel.y * min(ib, 0.85), vel.z * min(ib, 0.85) - 1.35 * min(ib, 0.85) ** 2))
+                    sc = clamp(ib * 5.0, 0.2, 1.35)
+                    d.scale = (sc, sc, sc)
+                else:
+                    set_vis(d, False)
+
+        # 13) Fake skimmer POV slide-on, card jitter & cyan RF vs orange EMI wave arcs!
+        if in_skim:
+            sk_k = smooth((t - T["skimIn"]) / 1.4)
+            skimmer_obj.location = tv((0.30, 1.22, lerp(0.68, 0.44, sk_k)))
+            if in_pov:
+                pov_hand.location = tv((0.30, 1.18, lerp(0.76, 0.50, sk_k)))
+            if t >= T["cardIn"]:
+                card_k = smooth((t - T["cardIn"]) / 0.8)
+                card_bezel.location = tv((0.30 + math.sin(t * 58.0) * 0.018, 1.22, 0.075))
+                card_obj.location = tv((0.30, 1.22, lerp(0.68, 0.48, card_k)))
+            else:
+                card_bezel.location = tv((0.30, 1.22, 0.075))
+
+        for i, rr in enumerate(rf_rings):
+            show_rf = in_skim and t >= T["rfIn"]
+            set_vis(rr, show_rf)
+            if show_rf:
+                u = ((t * 1.65 + i * 0.33) % 1.0)
+                sc = 0.55 + u * 2.25
+                rr.scale = (sc, sc, sc)
+                rr.location = tv((0.30, 1.22, 0.46 + u * 0.25))
+
+        for i, er in enumerate(emi_rings):
+            show_emi = in_skim and t >= T["emiIn"]
+            set_vis(er, show_emi)
+            if show_emi:
+                u = ((t * 2.1 + i * 0.33) % 1.0)
+                sc = 0.65 + u * 2.75
+                er.scale = (sc, sc, sc)
+                er.location = tv((0.30, 1.22, 0.48 + u * 0.32))
+
+        # 14) Live character poses & facial acting (Host, Thief, Builder!)
+        bob = math.sin(t * 3.4) * 0.015
+        host["root"].location = tv((0.92, bob, 0.55))
+        thief["root"].location = tv((-0.56, bob * 0.8, 0.65))
+        builder["root"].location = tv((-1.05, bob * 0.7, 0.32))
+
+        # Hide builder except on engineering reveal beats; keep host & thief active!
+        set_tree_vis(builder["root"], in_sub or in_glass or (T["vaultIn"] <= t < T["vaultOut"]) or t >= T["loopIn"])
+        set_tree_vis(thief["root"], not in_pov and (t < T["truckOut"] or in_torch or in_ink))
+
+        if t < T["pryEnd"]:
+            # Thief actively yanking crowbar with angry brow!
+            pose_char(thief, sh_r=(math.radians(-68) + math.sin(t * 16) * 0.22, math.radians(-18), 0),
+                      el_r=(math.radians(-42), 0, 0), sh_l=(math.radians(-55), math.radians(15), 0),
+                      el_l=(math.radians(-50), 0, 0), torso=(math.radians(14), 0, 0), brow_ang=math.radians(18))
+            # Host gesturing right toward ATM explaining!
+            pose_char(host, sh_r=(math.radians(-52), math.radians(-20), 0),
+                      el_r=(math.radians(-48) + math.sin(t * 4) * 0.14, 0, 0),
+                      head=(math.sin(t * 2.5) * 0.08, 0, math.radians(-16)))
+        elif in_truck or in_sub:
+            pose_char(host, sh_l=(math.radians(-42), math.radians(12), 0), el_l=(math.radians(-52), 0, 0),
+                      head=(0, 0, math.radians(-22)))
+            pose_char(builder, sh_r=(math.radians(-60), 0, 0), el_r=(math.radians(-35), 0, 0),
+                      head=(0, 0, math.radians(16)))
+            pose_char(thief, sh_r=(math.radians(-35), 0, 0), sh_l=(math.radians(-35), 0, 0),
+                      head=(math.radians(14), 0, 0), brow_ang=math.radians(22))
+        elif in_glass or in_vibe or in_ink:
+            # Shocked host & busted thief!
+            pose_char(host, sh_l=(math.radians(-110), math.radians(18), 0),
+                      sh_r=(math.radians(-110), math.radians(-18), 0),
+                      el_l=(math.radians(-30), 0, 0), el_r=(math.radians(-30), 0, 0),
+                      brow_ang=math.radians(-14))
+            pose_char(thief, sh_l=(math.radians(-80), 0, 0), el_l=(math.radians(-90), 0, 0),
+                      head=(math.radians(16), 0, 0), brow_ang=math.radians(20))
+            pose_char(builder, sh_r=(math.radians(-55), 0, 0), el_r=(math.radians(-45), 0, 0))
+        else:
+            # Confident victory pose!
+            pose_char(host, sh_r=(math.radians(-70), math.radians(-16), 0),
+                      el_r=(math.radians(-35) + math.sin(t * 4) * 0.1, 0, 0),
+                      sh_l=(math.radians(-22), math.radians(14), 0), el_l=(math.radians(-60), 0, 0))
+            pose_char(builder, sh_l=(math.radians(-65), math.radians(12), 0), el_l=(math.radians(-40), 0, 0))
+
+    # ── Render Preview or Frame Range ──
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.mode == "preview":
+        times = [0.0, 2.5, 8.5, 13.5, 17.5, 21.5, 26.0, 31.0, 35.5, 40.0, 44.0, 49.5, 53.5, 57.5]
+        t_total0 = time.perf_counter()
+        for idx, tt in enumerate(times):
+            t0 = time.perf_counter()
+            update_scene(tt)
+            scene.frame_set(max(1, int(round(tt * args.fps)) + 1))
+            bpy.context.view_layer.update()
+            fp = out_dir / f"snap_{idx:02d}_{tt:.1f}s.png"
+            scene.render.filepath = str(fp)
+            bpy.ops.render.render(write_still=True)
+            print(f"[PREVIEW] {idx + 1}/{len(times)} t={tt:.1f}s -> {fp.name} ({time.perf_counter() - t0:.2f}s)", flush=True)
+        elapsed = time.perf_counter() - t_total0
+        avg = elapsed / len(times)
+        total_frames = int(round(TOTAL_DUR * args.fps))
+        est_1 = total_frames * avg / 60.0
+        print(f"[BENCH] avg={avg:.2f}s/frame | total={total_frames} frames | est_1runner={est_1:.1f}m | est_4runners={est_1/4:.1f}m | est_6runners={est_1/6:.1f}m", flush=True)
+    else:
+        f_start = max(1, args.start_frame)
+        f_end = min(int(round(TOTAL_DUR * args.fps)), args.end_frame)
+        t_total0 = time.perf_counter()
+        count = 0
+        for f in range(f_start, f_end + 1):
+            tt = (f - 1) / float(args.fps)
+            update_scene(tt)
+            scene.frame_set(f)
+            bpy.context.view_layer.update()
+            fp = out_dir / f"frame_{f:05d}.png"
+            scene.render.filepath = str(fp)
+            bpy.ops.render.render(write_still=True)
+            count += 1
+            if count == 1 or count % 25 == 0 or f == f_end:
+                el = time.perf_counter() - t_total0
+                print(f"[FULL] frame {f}/{f_end} ({count}/{f_end - f_start + 1}) avg={el / count:.2f}s/f", flush=True)
+
+
+def parse_args():
+    argv = sys.argv
+    argv = argv[argv.index("--") + 1:] if "--" in argv else []
+    p = argparse.ArgumentParser()
+    p.add_argument("--mode", choices=["preview", "full"], default="preview")
+    p.add_argument("--out", required=True)
+    p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--samples", type=int, default=8)
+    p.add_argument("--width", type=int, default=1080)
+    p.add_argument("--height", type=int, default=1920)
+    p.add_argument("--start-frame", type=int, default=1)
+    p.add_argument("--end-frame", type=int, default=1795)
+    return p.parse_args(argv)
+
+
+if __name__ == "__main__":
+    build_scene(parse_args())

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1080px; height: 1920px; overflow: hidden; background: #0b0e14;
+        font-family: "Liberation Sans", "DejaVu Sans", "Arial Black", Arial, sans-serif;
+      }
+      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+      .clip { position: absolute; inset: 0; }
+      #blender-vid {
+        position: absolute; inset: 0; width: 1080px; height: 1920px;
+        object-fit: cover; z-index: 1;
+      }
+      #vignette {
+        position: absolute; inset: 0; pointer-events: none; z-index: 15;
+        background: radial-gradient(ellipse 76% 66% at 50% 46%, rgba(0,0,0,0) 56%, rgba(8,10,16,0.34) 100%);
+      }
+      #rtag {
+        position: absolute; left: 50%; top: 18%; transform: translate(-50%, -50%);
+        font-weight: 900; font-size: 62px; letter-spacing: 0.03em;
+        color: #fff; -webkit-text-stroke: 16px #d92626; paint-order: stroke fill;
+        text-shadow: 0 8px 18px rgba(0,0,0,0.45); white-space: nowrap;
+        pointer-events: none; z-index: 30; opacity: 0;
+      }
+      #lcd {
+        position: absolute; right: 54px; top: 96px;
+        background: rgba(14,18,26,0.92); border: 6px solid #0e1015;
+        border-radius: 18px; padding: 14px 24px; color: #fff;
+        box-shadow: 0 8px 0 rgba(14,16,21,0.55); pointer-events: none;
+        z-index: 28; opacity: 0; text-align: right;
+      }
+      #lcd .k { font-size: 22px; color: #9ca3af; letter-spacing: 0.1em; font-weight: 800; }
+      #lcd .v { font-size: 44px; font-weight: 900; line-height: 1.05; }
+      #caption-layer {
+        position: absolute; left: 6%; right: 6%; top: 72%; bottom: auto; height: auto;
+        transform: translateY(-50%); text-align: center;
+        font-weight: 900; font-size: 66px; line-height: 1.06; letter-spacing: -0.01em;
+        text-transform: lowercase; color: #fff;
+        -webkit-text-stroke: 15px #0b0d12; paint-order: stroke fill;
+        text-shadow: 0 7px 14px rgba(0,0,0,0.48);
+        z-index: 40; pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="59.83" data-width="1080" data-height="1920" data-fps="30">
+      <video id="blender-vid" src="./blender_3d.mp4" data-start="0" data-duration="59.83" data-track-index="0" muted playsinline></video>
+      <div id="vignette"></div>
+      <div id="rtag"></div>
+      <div id="lcd"><div class="k" id="lcd-k"></div><div class="v" id="lcd-v"></div></div>
+      <div id="caption-layer" class="clip" data-start="0" data-duration="59.83" data-track-index="10">why doesn't anyone</div>
+
+      <audio id="voice-track" src="./voice.mp3" data-start="0" data-duration="59.83" data-volume="1.0" data-track-index="20"></audio>
+      <audio id="sfx-crowbar" src="./sfx/crack.mp3" data-start="0.02" data-duration="1.2" data-volume="0.55" data-track-index="21"></audio>
+      <audio id="sfx-vault" src="./sfx/whoosh.mp3" data-start="7.818" data-duration="0.27" data-volume="0.45" data-track-index="22"></audio>
+      <audio id="sfx-snap" src="./sfx/boom.mp3" data-start="16.27" data-duration="1.2" data-volume="0.60" data-track-index="23"></audio>
+      <audio id="sfx-bolts" src="./sfx/thud.ogg" data-start="19.734" data-duration="0.5" data-volume="0.55" data-track-index="24"></audio>
+      <audio id="sfx-glass" src="./sfx/crack.mp3" data-start="30.861" data-duration="1.1" data-volume="0.65" data-track-index="25"></audio>
+      <audio id="sfx-pins" src="./sfx/click.ogg" data-start="32.746" data-duration="0.44" data-volume="0.65" data-track-index="26"></audio>
+      <audio id="sfx-ink" src="./sfx/boom.mp3" data-start="42.469" data-duration="1.1" data-volume="0.55" data-track-index="27"></audio>
+      <audio id="sfx-skim" src="./sfx/click.ogg" data-start="48.156" data-duration="0.44" data-volume="0.50" data-track-index="28"></audio>
+      <audio id="sfx-emi" src="./sfx/whoosh.mp3" data-start="52.541" data-duration="0.27" data-volume="0.58" data-track-index="29"></audio>
+    </div>
+
+    <script>
+      const CAPS = [{"s": 0.0, "e": 0.859, "t": "why doesn't anyone"}, {"s": 0.859, "e": 1.331, "t": "rip open a"}, {"s": 1.331, "e": 2.273, "t": "street atm sitting"}, {"s": 2.273, "e": 2.816, "t": "right outside a"}, {"s": 2.816, "e": 4.098, "t": "locked bank"}, {"s": 4.098, "e": 4.57, "t": "if you pry"}, {"s": 4.57, "e": 5.256, "t": "the plastic front"}, {"s": 5.256, "e": 5.953, "t": "off you think"}, {"s": 5.953, "e": 6.578, "t": "the cash spills"}, {"s": 6.578, "e": 7.818, "t": "straight out"}, {"s": 7.818, "e": 8.35, "t": "but that front"}, {"s": 8.35, "e": 8.965, "t": "is fake armor"}, {"s": 8.965, "e": 9.672, "t": "hiding a separate"}, {"s": 9.672, "e": 10.943, "t": "steel-and-concrete safe buried"}, {"s": 10.943, "e": 12.1, "t": "behind it"}, {"s": 12.1, "e": 12.797, "t": "so try dragging"}, {"s": 12.797, "e": 13.361, "t": "the whole box"}, {"s": 13.361, "e": 13.801, "t": "away with a"}, {"s": 13.801, "e": 14.426, "t": "chain hooked to"}, {"s": 14.426, "e": 15.84, "t": "a pickup truck"}, {"s": 15.84, "e": 16.578, "t": "the bumper snaps"}, {"s": 16.578, "e": 16.988, "t": "and the chain"}, {"s": 16.988, "e": 17.664, "t": "whips loose before"}, {"s": 17.664, "e": 18.402, "t": "that safe budges"}, {"s": 18.402, "e": 19.734, "t": "a single inch"}, {"s": 19.734, "e": 20.574, "t": "heavy anchor bolts"}, {"s": 20.574, "e": 21.148, "t": "lock its base"}, {"s": 21.148, "e": 21.793, "t": "plate deep into"}, {"s": 21.793, "e": 22.838, "t": "reinforced concrete under"}, {"s": 22.838, "e": 24.17, "t": "the sidewalk"}, {"s": 24.17, "e": 24.918, "t": "okay leave it"}, {"s": 24.918, "e": 25.584, "t": "bolted and slice"}, {"s": 25.584, "e": 26.168, "t": "the steel door"}, {"s": 26.168, "e": 26.578, "t": "open with a"}, {"s": 26.578, "e": 28.217, "t": "blazing cutting torch"}, {"s": 28.217, "e": 28.822, "t": "the instant heat"}, {"s": 28.822, "e": 29.744, "t": "weakens that door"}, {"s": 29.744, "e": 30.318, "t": "a hidden glass"}, {"s": 30.318, "e": 31.23, "t": "plate inside shatters"}, {"s": 31.23, "e": 32.531, "t": "into pieces"}, {"s": 32.531, "e": 33.514, "t": "those spring-loaded steel"}, {"s": 33.514, "e": 34.232, "t": "pins snap shut"}, {"s": 34.232, "e": 35.195, "t": "forever jamming the"}, {"s": 35.195, "e": 35.768, "t": "door even with"}, {"s": 35.768, "e": 37.08, "t": "the right code"}, {"s": 37.08, "e": 38.545, "t": "still stubborn"}, {"s": 38.545, "e": 39.252, "t": "pump tilt shock"}, {"s": 39.252, "e": 39.867, "t": "or blast force"}, {"s": 39.867, "e": 40.307, "t": "in and a"}, {"s": 40.307, "e": 40.984, "t": "sensor trips the"}, {"s": 40.984, "e": 42.244, "t": "cash tray"}, {"s": 42.244, "e": 43.074, "t": "ink packs explode"}, {"s": 43.074, "e": 44.232, "t": "inside every cassette"}, {"s": 44.232, "e": 44.939, "t": "staining every bill"}, {"s": 44.939, "e": 45.543, "t": "bright dye so"}, {"s": 45.543, "e": 46.824, "t": "it's worthless"}, {"s": 46.824, "e": 47.469, "t": "so the smartest"}, {"s": 47.469, "e": 48.156, "t": "thief skips force"}, {"s": 48.156, "e": 48.965, "t": "completely and clips"}, {"s": 48.965, "e": 49.6, "t": "a fake skimmer"}, {"s": 49.6, "e": 50.061, "t": "over the card"}, {"s": 50.061, "e": 51.096, "t": "slot"}, {"s": 51.096, "e": 51.691, "t": "the slot shakes"}, {"s": 51.691, "e": 52.162, "t": "your card on"}, {"s": 52.162, "e": 52.889, "t": "entry and blasts"}, {"s": 52.889, "e": 53.555, "t": "radio noise that"}, {"s": 53.555, "e": 55.43, "t": "scrambles stolen signals"}, {"s": 55.43, "e": 56.004, "t": "it isn't one"}, {"s": 56.004, "e": 56.742, "t": "lock keeping cash"}, {"s": 56.742, "e": 57.592, "t": "safe every attack"}, {"s": 57.592, "e": 58.207, "t": "just triggers the"}, {"s": 58.207, "e": 58.955, "t": "next trap behind"}, {"s": 58.955, "e": 59.83, "t": "it"}];
+      const RTAGS = [[7.961, 9.273, "SAFE VAULT"], [20.041, 21.609, "ANCHOR BOLTS"], [24.805, 25.963, "CUTTING TORCH"], [29.805, 32.531, "GLASS RELOCKER"], [33.238, 35.195, "LOCKED 4/4"], [38.545, 40.154, "SHOCK SENSOR"], [42.244, 44.57, "INK PACKS"], [47.1, 48.965, "FAKE SKIMMER"], [51.23, 52.889, "JITTER + EMI"]];
+      const COUNTERS = [[15.84, 19.734, "MOVED", "0.0 mm", "#4ade80"], [24.652, 28.217, "TEMP", "1600\u00b0C", "#ff7a18"], [32.746, 37.08, "PINS", "4/4 JAM", "#ef4444"], [38.545, 42.244, "SHOCK", "9.4 G", "#ef4444"], [52.541, 55.43, "SIGNAL", "SCRAMBLED", "#ff7a18"]];
+      const capEl = document.getElementById("caption-layer");
+      const rtagEl = document.getElementById("rtag");
+      const lcdEl = document.getElementById("lcd");
+      const lcdK = document.getElementById("lcd-k");
+      const lcdV = document.getElementById("lcd-v");
+
+      function updateOverlays(t) {
+        let capTxt = "";
+        for (let i = 0; i < CAPS.length; i++) {
+          if (t >= CAPS[i].s && t < CAPS[i].e) { capTxt = CAPS[i].t; break; }
+        }
+        capEl.textContent = capTxt;
+
+        let tag = null;
+        for (const r of RTAGS) {
+          if (t >= r[0] && t < r[1]) { tag = r; break; }
+        }
+        if (tag) {
+          rtagEl.textContent = tag[2];
+          const p = Math.min(1, (t - tag[0]) / 0.14);
+          const sc = 0.72 + 0.28 * (1 - Math.pow(1 - p, 3));
+          rtagEl.style.opacity = String(p);
+          rtagEl.style.transform = `translate(-50%, -50%) scale(${sc.toFixed(3)})`;
+        } else {
+          rtagEl.style.opacity = "0";
+        }
+
+        let ctr = null;
+        for (const c of COUNTERS) {
+          if (t >= c[0] && t < c[1]) { ctr = c; break; }
+        }
+        if (ctr) {
+          lcdEl.style.opacity = "1";
+          lcdK.textContent = ctr[2];
+          lcdV.textContent = ctr[3];
+          lcdV.style.color = ctr[4];
+        } else {
+          lcdEl.style.opacity = "0";
+        }
+      }
+
+      window.__hyperframesSeek = (t) => updateOverlays(t);
+      window.__renderAtTime = (t) => updateOverlays(t);
+      updateOverlays(0);
+      const vid = document.getElementById("blender-vid");
+      let lastT = -1;
+      function tick() {
+        const t = vid ? vid.currentTime : 0;
+        if (Math.abs(t - lastT) > 0.005) { lastT = t; updateOverlays(t); }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    </script>
+  </body>
+</html>
