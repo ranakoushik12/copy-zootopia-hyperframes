@@ -199,6 +199,7 @@ def make_toon_mat(name: str, color_hex: str, roughness=0.55, metallic=0.0,
     out.location = (700, 0)
 
     if emit_hex and emit_strength > 0.0 and alpha >= 0.99 and bump_scale == 0.0 and spec == 0.0:
+        mat.diffuse_color = hex_rgba(emit_hex, 1.0)
         em = nt.nodes.new("ShaderNodeEmission")
         em.location = (380, 0)
         em.inputs["Color"].default_value = hex_rgba(emit_hex)
@@ -207,6 +208,10 @@ def make_toon_mat(name: str, color_hex: str, roughness=0.55, metallic=0.0,
         return mat
 
     base = hex_rgb(color_hex)
+    # Workbench color support (fast Lockopia solid/studio/cavity rendering!)
+    mat.diffuse_color = (*base, alpha)
+    mat.roughness = roughness
+    mat.metallic = metallic
 
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     bsdf.location = (-100, 120)
@@ -283,6 +288,7 @@ def make_toon_mat(name: str, color_hex: str, roughness=0.55, metallic=0.0,
 def make_stripes_mat(name: str, c1_hex: str, c2_hex: str, scale=10.0):
     """Horizontal crisp cartoon villain sweater stripes (Lockopia signature!)."""
     mat = bpy.data.materials.new(name)
+    mat.diffuse_color = hex_rgba(c1_hex, 1.0)
     mat.use_nodes = True
     nt = mat.node_tree
     nt.nodes.clear()
@@ -321,6 +327,7 @@ def make_stripes_mat(name: str, c1_hex: str, c2_hex: str, scale=10.0):
 
 def make_emissive_mat(name: str, color_hex: str, strength=3.0, alpha=1.0):
     mat = bpy.data.materials.new(name)
+    mat.diffuse_color = hex_rgba(color_hex, alpha)
     mat.use_nodes = True
     nt = mat.node_tree
     nt.nodes.clear()
@@ -497,6 +504,10 @@ def build_character(name, col, shirt_mat, pants_mat, skin_mat, shoe_mat,
     add_cyl(f"{name}_chest", 0.185, 0.44, (0, 0, 0.25), shirt_mat, col, verts=20, bevel=0.04, parent=torso_piv)
     add_sphere(f"{name}_shoulders", 0.215, (0, 0, 0.44), shirt_mat, col, scale=(1.12, 0.74, 0.62), parent=torso_piv)
     add_torus(f"{name}_collar", 0.088, 0.019, (0, 0, 0.50), shirt_mat, col, maj_seg=20, min_seg=10, parent=torso_piv)
+    if name == "Thief":
+        stripe_w = make_toon_mat("StripeWhite", "#f1f4f9", roughness=0.72)
+        for sz in (0.10, 0.22, 0.34, 0.44):
+            add_cyl(f"{name}_stripe_{sz:.2f}", 0.193, 0.055, (0, 0, sz), stripe_w, col, verts=20, bevel=0.008, parent=torso_piv)
 
     # Optional orange builder hi-vis safety vest with silver reflective stripes!
     if vest_mat is not None:
@@ -580,129 +591,61 @@ def build_scene(args):
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
 
-    # Choose EEVEE Next (4.2) or legacy EEVEE (4.0)
-    avail = {e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
-    if "BLENDER_EEVEE_NEXT" in avail:
-        scene.render.engine = "BLENDER_EEVEE_NEXT"
-    else:
-        scene.render.engine = "BLENDER_EEVEE"
+    # ── Fast Crisp Lockopia Engine: BLENDER_WORKBENCH (Studio + Soft Shadows + Cavity Creases + Outlines!) ──
+    # Benchmarked: EEVEE Next = 46-114s/frame on CPU llvmpipe vs Workbench = ~0.35s/frame (130x faster!)
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.render.use_freestyle = False
+    scene.render.film_transparent = False
+    scene.display.render_aa = "8"
+    sh = scene.display.shading
+    sh.light = "STUDIO"
+    sh.studio_light = "Default"
+    sh.color_type = "MATERIAL"
+    sh.background_type = "WORLD"
+    sh.show_shadows = True
+    sh.shadow_intensity = 0.44
+    sh.show_cavity = True
+    sh.cavity_type = "BOTH"
+    sh.cavity_ridge_factor = 1.65
+    sh.cavity_valley_factor = 1.55
+    sh.curvature_ridge_factor = 1.35
+    sh.curvature_valley_factor = 1.35
+    sh.show_object_outline = True
+    sh.object_outline_color = (0.04, 0.048, 0.07)
+    sh.show_specular_highlight = True
+    sh.use_dof = False
+    scene.display.light_direction = (0.48, -0.58, 0.66)
 
-    eevee = scene.eevee
-    if hasattr(eevee, "taa_render_samples"):
-        eevee.taa_render_samples = args.samples
-    if hasattr(eevee, "use_raytracing"):
-        eevee.use_raytracing = False  # Keep CPU llvmpipe fast & noise-free
-    if hasattr(eevee, "use_gtao"):
-        eevee.use_gtao = True
-    if hasattr(eevee, "shadow_ray_count"):
-        eevee.shadow_ray_count = 1
-    if hasattr(eevee, "shadow_step_count"):
-        eevee.shadow_step_count = 4
-    if hasattr(eevee, "use_shadows"):
-        eevee.use_shadows = True
-
-    # Tier 6: AgX / Filmic color management
-    vt_names = {i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items}
-    scene.view_settings.view_transform = "AgX" if "AgX" in vt_names else "Filmic"
-    try:
-        scene.view_settings.look = "AgX - Medium High Contrast" if "AgX" in vt_names else "Medium High Contrast"
-    except Exception:
-        scene.view_settings.look = "None"
-    scene.view_settings.exposure = 0.08
-
-    # Collections: main geometry gets Freestyle ink lines; VFX stays clean & luminous!
+    # Collections
     col_world = make_col("World")
     col_atm = make_col("ATM")
     col_chars = make_col("Chars")
     col_sub = make_col("Subsurface")
     col_vfx = make_col("VFX")
 
-    # ── Tier 1 & 4: Ultra-Fast Pixel-Accurate Depth + Normal Sobel Ink Lines! ──
-    # (Replaces 31s/frame CPU Freestyle with ~0.15s/frame razor-sharp Lockopia crease lines!)
-    scene.render.use_freestyle = False
-    vl = scene.view_layers[0]
-    vl.use_freestyle = False
-    vl.use_pass_normal = True
-    vl.use_pass_z = True
-
-    # ── Tier 6: Compositor Ink-Line Edge Pass + Bloom/Glare + Color Polish ──
+    # Tier 6: Compositor Time-of-Day Color Grade + Subtle Bloom/Glare!
     scene.use_nodes = True
     cnt = scene.node_tree
     cnt.nodes.clear()
     rl = cnt.nodes.new("CompositorNodeRLayers")
-    rl.location = (-780, 0)
-
-    # Normal Sobel edges -> crisp interior crease lines on bevels, doors, pins, noses, collars
-    n_sob = cnt.nodes.new("CompositorNodeFilter")
-    n_sob.location = (-500, -180)
-    n_sob.filter_type = "SOBEL"
-    n_bw = cnt.nodes.new("CompositorNodeRGBToBW")
-    n_bw.location = (-320, -180)
-    n_mr = cnt.nodes.new("CompositorNodeMapRange")
-    n_mr.location = (-140, -180)
-    n_mr.use_clamp = True
-    n_mr.inputs["From Min"].default_value = 0.22
-    n_mr.inputs["From Max"].default_value = 0.62
-    n_mr.inputs["To Min"].default_value = 0.0
-    n_mr.inputs["To Max"].default_value = 1.0
-
-    # Depth Sobel edges -> razor-sharp outer silhouettes around characters, ATM, truck, buildings
-    z_norm = cnt.nodes.new("CompositorNodeNormalize")
-    z_norm.location = (-540, -400)
-    z_sob = cnt.nodes.new("CompositorNodeFilter")
-    z_sob.location = (-360, -400)
-    z_sob.filter_type = "SOBEL"
-    z_mr = cnt.nodes.new("CompositorNodeMapRange")
-    z_mr.location = (-140, -400)
-    z_mr.use_clamp = True
-    z_mr.inputs["From Min"].default_value = 0.018
-    z_mr.inputs["From Max"].default_value = 0.075
-    z_mr.inputs["To Min"].default_value = 0.0
-    z_mr.inputs["To Max"].default_value = 1.0
-
-    edge_max = cnt.nodes.new("CompositorNodeMath")
-    edge_max.location = (60, -280)
-    edge_max.operation = "MAXIMUM"
-    edge_max.use_clamp = True
-
-    edge_dil = cnt.nodes.new("CompositorNodeDilateErode")
-    edge_dil.location = (230, -280)
-    edge_dil.mode = "DISTANCE"
-    edge_dil.distance = 1
-
-    # Composite crisp dark ink (#0c0e14) over rendered color image
-    ink_mix = cnt.nodes.new("CompositorNodeMixRGB")
-    ink_mix.location = (430, 0)
-    ink_mix.blend_type = "MIX"
-    ink_mix.inputs[2].default_value = (0.042, 0.048, 0.068, 1.0)
-
-    # Fog Glow bloom on emissive sparks, flames, ATM screen, RF & EMI rings!
+    rl.location = (-520, 0)
+    cb = cnt.nodes.new("CompositorNodeColorBalance")
+    cb.location = (-220, 0)
+    cb.correction_method = "LIFT_GAMMA_GAIN"
+    cb.lift = (1.0, 1.0, 1.0)
+    cb.gamma = (1.0, 1.0, 1.0)
+    cb.gain = (1.0, 1.0, 1.0)
     glare = cnt.nodes.new("CompositorNodeGlare")
-    glare.location = (650, 0)
+    glare.location = (80, 0)
     glare.glare_type = "FOG_GLOW"
     glare.quality = "MEDIUM"
-    glare.threshold = 1.2
+    glare.threshold = 0.92
     glare.size = 6
-    glare.mix = -0.68
-
+    glare.mix = -0.78
     comp = cnt.nodes.new("CompositorNodeComposite")
-    comp.location = (900, 0)
-
-    cnt.links.new(rl.outputs["Normal"], n_sob.inputs["Image"])
-    cnt.links.new(n_sob.outputs["Image"], n_bw.inputs["Image"])
-    cnt.links.new(n_bw.outputs["Val"], n_mr.inputs["Value"])
-
-    cnt.links.new(rl.outputs["Depth"], z_norm.inputs["Value"])
-    cnt.links.new(z_norm.outputs["Value"], z_sob.inputs["Image"])
-    cnt.links.new(z_sob.outputs["Image"], z_mr.inputs["Value"])
-
-    cnt.links.new(n_mr.outputs["Value"], edge_max.inputs[0])
-    cnt.links.new(z_mr.outputs["Value"], edge_max.inputs[1])
-    cnt.links.new(edge_max.outputs["Value"], edge_dil.inputs["Mask"])
-
-    cnt.links.new(edge_dil.outputs["Mask"], ink_mix.inputs["Fac"])
-    cnt.links.new(rl.outputs["Image"], ink_mix.inputs[1])
-    cnt.links.new(ink_mix.outputs["Image"], glare.inputs["Image"])
+    comp.location = (360, 0)
+    cnt.links.new(rl.outputs["Image"], cb.inputs["Image"])
+    cnt.links.new(cb.outputs["Image"], glare.inputs["Image"])
     cnt.links.new(glare.outputs["Image"], comp.inputs["Image"])
 
     # ── World Sky (animated smoothly over emotional lighting arc!) ──
@@ -1131,6 +1074,9 @@ def build_scene(args):
             key_e, fill_e, rim_e = 3.4, 0.95, 1.15
             sun_pitch = math.radians(48)
             lamp_e = 0.0
+            cb.gain = (1.03, 1.03, 1.05)
+            cb.gamma = (1.00, 1.01, 1.02)
+            cb.lift = (0.98, 0.99, 1.02)
         elif t < 42.0:
             k = smooth((t - 24.0) / 6.0)
             sky_c = lerp_rgb(hex_rgb("#6bbcf0"), hex_rgb("#ea965d"), k)
@@ -1140,6 +1086,9 @@ def build_scene(args):
             rim_e = lerp(1.15, 1.45, k)
             sun_pitch = lerp(math.radians(48), math.radians(24), k)
             lamp_e = lerp(0.0, 26.0, k)
+            cb.gain = (lerp(1.03, 1.14, k), lerp(1.03, 0.96, k), lerp(1.05, 0.84, k))
+            cb.gamma = (lerp(1.00, 1.05, k), lerp(1.01, 0.98, k), lerp(1.02, 0.92, k))
+            cb.lift = (lerp(0.98, 1.03, k), lerp(0.99, 0.96, k), lerp(1.02, 0.93, k))
         elif t < T["loopIn"]:
             k = smooth((t - 42.0) / 4.5)
             sky_c = lerp_rgb(hex_rgb("#ea965d"), hex_rgb("#1c294a"), k)
@@ -1149,6 +1098,10 @@ def build_scene(args):
             rim_e = lerp(1.45, 1.55, k)
             sun_pitch = math.radians(32)
             lamp_e = lerp(26.0, 95.0, k)
+            pulse = 0.08 * (0.5 + 0.5 * math.sin(t * 12.0)) if (T["vibeIn"] <= t < T["inkOut"]) else 0.0
+            cb.gain = (lerp(1.14, 0.74 + pulse, k), lerp(0.96, 0.78, k), lerp(0.84, 1.06, k))
+            cb.gamma = (lerp(1.05, 0.80 + pulse, k), lerp(0.98, 0.82, k), lerp(0.92, 0.98, k))
+            cb.lift = (lerp(1.03, 0.90 + pulse * 0.5, k), lerp(0.96, 0.91, k), lerp(0.93, 1.04, k))
         else:
             k = smooth((t - T["loopIn"]) / 3.0)
             sky_c = lerp_rgb(hex_rgb("#1c294a"), hex_rgb("#73c2f5"), k)
@@ -1158,7 +1111,11 @@ def build_scene(args):
             rim_e = lerp(1.55, 1.25, k)
             sun_pitch = math.radians(46)
             lamp_e = lerp(95.0, 0.0, k)
+            cb.gain = (lerp(0.74, 1.05, k), lerp(0.78, 1.05, k), lerp(1.06, 1.07, k))
+            cb.gamma = (lerp(0.80, 1.02, k), lerp(0.82, 1.02, k), lerp(0.98, 1.03, k))
+            cb.lift = (lerp(0.90, 0.99, k), lerp(0.91, 1.00, k), lerp(1.04, 1.02, k))
 
+        world.color = sky_c
         bg.inputs["Color"].default_value = (*sky_c, 1.0)
         key_lt.color = key_c
         key_lt.energy = key_e
