@@ -113,7 +113,7 @@ T = {
 
 # 28 crisp Lockopia camera cuts: (t0, t1, pos0_three, tgt0_three, pos1_three, tgt1_three, focal_mm)
 SHOTS = [
-    (0.0,     wt(7),     [1.12, 1.48, 2.30],   [0.24, 1.28, 0.14],   [0.90, 1.42, 1.98],   [0.24, 1.28, 0.14],  38),
+    (0.0,     wt(7),     [0.95, 1.48, 3.15],   [0.10, 1.24, 0.14],   [0.72, 1.42, 2.75],   [0.10, 1.24, 0.14],  34),
     (wt(7),   wt(14),    [2.75, 2.35, 7.20],   [0.10, 1.85, -0.35],  [2.20, 2.05, 6.10],   [0.05, 1.72, -0.35], 32),
     (wt(14),  wt(21),    [-1.55, 1.56, 3.00],  [0.06, 1.26, 0.16],   [-1.18, 1.48, 2.52],  [0.06, 1.26, 0.12],  40),
     (wt(21),  wt(28),    [2.10, 1.65, 3.35],   [0.02, 1.16, -0.15],  [1.60, 1.52, 2.82],   [0.02, 1.16, -0.20], 40),
@@ -123,20 +123,20 @@ SHOTS = [
     (wt(51),  wt(57),    [-3.25, 0.88, 5.10],  [0.00, 0.72, 2.35],   [-2.80, 0.94, 5.45],  [0.00, 0.72, 2.55],  38),
     (wt(57),  wt(65),    [2.55, 1.55, 6.05],   [0.00, 0.96, 1.75],   [1.92, 1.44, 5.20],   [0.00, 0.96, 1.30],  36),
     (wt(65),  wt(72),    [3.10, 1.72, 4.30],   [0.62, 1.18, 0.14],   [2.60, 1.62, 3.72],   [0.52, 1.18, 0.10],  38),
-    (wt(72),  wt(81),    [-2.55, -0.05, 4.25], [0.00, -0.52, -0.15], [-1.35, -0.12, 3.40], [0.00, -0.52, -0.15],38),
-    (wt(81),  wt(86),    [2.05, -0.18, 2.95],  [0.00, -0.56, -0.15], [1.22, -0.26, 2.38],  [0.00, -0.56, -0.15],46),
+    (wt(72),  wt(81),    [-1.95, 0.42, 4.10],  [0.00, -0.42, 0.10],  [-1.25, 0.25, 3.35],  [0.00, -0.45, 0.10], 34),
+    (wt(81),  wt(86),    [1.65, 0.22, 3.05],   [0.00, -0.48, 0.15],  [1.05, 0.08, 2.55],   [0.00, -0.48, 0.15], 38),
     (wt(86),  wt(95),    [1.68, 1.45, 3.05],   [0.00, 1.04, 0.05],   [1.20, 1.36, 2.48],   [0.00, 1.04, 0.05],  42),
     (wt(95),  wt(101),   [-1.08, 1.30, 2.28],  [0.04, 1.04, 0.05],   [-0.62, 1.24, 1.92],  [0.08, 1.04, 0.05],  48),
-    (wt(101), wt(112),   [0.52, 1.22, 2.15],   [0.00, 1.00, 0.05],   [-0.22, 1.16, 1.80],  [0.00, 1.00, 0.05],  48),
-    (wt(112), wt(115),   [-0.45, 1.18, 1.88],  [0.00, 1.00, 0.05],   [0.28, 1.12, 1.68],   [0.00, 1.00, 0.05],  50),
-    (wt(115), wt(122),   [0.72, 1.24, 2.02],   [0.00, 1.00, 0.05],   [0.22, 1.18, 1.72],   [0.00, 1.00, 0.05],  48),
-    (wt(122), wt(130),   [2.50, 1.62, 3.85],   [0.65, 1.22, 0.14],   [2.05, 1.54, 3.25],   [0.55, 1.22, 0.10],  36),
+    (wt(101), wt(112),   [0.32, 1.18, 2.35],   [0.00, 1.02, 0.44],   [-0.18, 1.14, 1.95],  [0.00, 1.02, 0.44],  38),
+    (wt(112), wt(115),   [-0.25, 1.15, 2.10],  [0.00, 1.02, 0.44],   [0.20, 1.10, 1.85],   [0.00, 1.02, 0.44],  40),
+    (wt(115), wt(122),   [0.45, 1.18, 2.25],   [0.00, 1.02, 0.44],   [0.12, 1.14, 1.92],   [0.00, 1.02, 0.44],  38),
+    (wt(122), wt(130),   [0.95, 1.22, 2.65],   [0.08, 1.02, 0.42],   [0.58, 1.16, 2.22],   [0.05, 1.02, 0.42],  36),
     (wt(130), wt(139),   [-2.25, 1.95, 3.95],  [0.00, 1.20, 0.02],   [-1.78, 1.74, 3.35],  [0.00, 1.20, 0.02],  38),
     (wt(139), wt(146),   [0.34, 1.60, 1.98],   [0.00, 1.48, 0.42],   [-0.18, 1.56, 1.68],  [0.00, 1.48, 0.42],  52),
-    (wt(146), wt(152),   [0.68, 1.20, 2.40],   [0.00, 0.90, -0.25],  [-0.28, 1.14, 1.98],  [0.00, 0.90, -0.25], 44),
-    (wt(152), wt(160),   [2.25, 1.54, 3.12],   [0.24, 1.12, -0.08],  [1.68, 1.44, 2.62],   [0.20, 1.12, -0.08], 40),
+    (wt(146), wt(152),   [0.52, 1.12, 2.55],   [0.00, 0.78, 0.36],   [-0.15, 1.05, 2.15],  [0.00, 0.78, 0.36],  38),
+    (wt(152), wt(160),   [1.75, 1.38, 2.95],   [0.12, 0.90, 0.25],   [1.25, 1.28, 2.45],   [0.10, 0.90, 0.25],  36),
     # First-person POV hand clipping fake skimmer!
-    (wt(160), wt(170),   [0.44, 1.38, 1.22],   [0.30, 1.22, 0.36],   [0.34, 1.32, 0.96],   [0.30, 1.22, 0.36],  30),
+    (wt(160), wt(170),   [0.44, 1.38, 1.42],   [0.30, 1.22, 0.42],   [0.34, 1.32, 1.12],   [0.30, 1.22, 0.42],  30),
     (wt(170), wt(176),   [-0.44, 1.44, 1.98],  [0.30, 1.22, 0.34],   [0.14, 1.36, 1.65],   [0.30, 1.22, 0.34],  44),
     (wt(176), wt(184),   [0.82, 1.42, 1.50],   [0.30, 1.22, 0.34],   [0.54, 1.35, 1.22],   [0.30, 1.22, 0.34],  48),
     (wt(184), wt(191),   [1.28, 1.52, 2.24],   [0.30, 1.22, 0.34],   [0.82, 1.42, 1.84],   [0.30, 1.22, 0.34],  42),
@@ -544,11 +544,11 @@ def build_character(name, col, shirt_mat, pants_mat, skin_mat, shoe_mat,
 
     # Hair / Cap / Hardhat / Beanie
     if hat_kind == "cap" and hat_mat is not None:
-        add_sphere(f"{name}_cap_dome", 0.205, (0, 0.01, 0.078), hat_mat, col, scale=(0.96, 1.0, 0.68), segs=24, rings=14, parent=head_piv)
-        # Curved rounded baseball visor!
-        bill = add_cyl(f"{name}_cap_bill", 0.145, 0.024, (0, -0.16, 0.065), hat_mat, col, rot=(0.14, 0, 0), verts=20, bevel=0.008, parent=head_piv)
-        bill.scale = (1.0, 1.15, 1.0)
-        add_sphere(f"{name}_cap_btn", 0.022, (0, 0.01, 0.215), hat_mat, col, parent=head_piv)
+        add_sphere(f"{name}_cap_dome", 0.206, (0, 0.01, 0.082), hat_mat, col, scale=(0.96, 1.0, 0.70), segs=24, rings=14, parent=head_piv)
+        # Thicker sculpted curved baseball visor!
+        bill = add_cyl(f"{name}_cap_bill", 0.148, 0.036, (0, -0.145, 0.068), hat_mat, col, rot=(0.18, 0, 0), verts=22, bevel=0.012, parent=head_piv)
+        bill.scale = (1.02, 1.08, 1.0)
+        add_sphere(f"{name}_cap_btn", 0.024, (0, 0.01, 0.22), hat_mat, col, parent=head_piv)
         if hair_mat is not None:
             add_sphere(f"{name}_hair_back", 0.18, (0, 0.07, -0.01), hair_mat, col, scale=(0.98, 0.72, 0.65), parent=head_piv)
     elif hat_kind == "beanie" and hat_mat is not None:
@@ -599,22 +599,22 @@ def build_scene(args):
     scene.display.render_aa = "8"
     sh = scene.display.shading
     sh.light = "STUDIO"
-    sh.studio_light = "Default"
+    sh.studio_light = "outdoor.sl"
     sh.color_type = "MATERIAL"
     sh.background_type = "WORLD"
     sh.show_shadows = True
-    sh.shadow_intensity = 0.44
+    sh.shadow_intensity = 0.36
     sh.show_cavity = True
     sh.cavity_type = "BOTH"
-    sh.cavity_ridge_factor = 1.65
-    sh.cavity_valley_factor = 1.55
-    sh.curvature_ridge_factor = 1.35
-    sh.curvature_valley_factor = 1.35
+    sh.cavity_ridge_factor = 1.85
+    sh.cavity_valley_factor = 1.85
+    sh.curvature_ridge_factor = 1.50
+    sh.curvature_valley_factor = 1.50
     sh.show_object_outline = True
-    sh.object_outline_color = (0.04, 0.048, 0.07)
+    sh.object_outline_color = (0.02, 0.025, 0.038)
     sh.show_specular_highlight = True
     sh.use_dof = False
-    scene.display.light_direction = (0.48, -0.58, 0.66)
+    scene.display.light_direction = (0.52, -0.58, 0.64)
 
     # Collections
     col_world = make_col("World")
@@ -757,7 +757,7 @@ def build_scene(args):
     }
 
     # ── Ground, Sidewalk, Crosswalk & Bank Corner Building ──
-    add_box("Road", (36.0, 26.0, 0.2), tv((0, -0.11, 10.5)), M["asphalt"], col_world, bevel=0.0)
+    road_obj = add_box("Road", (36.0, 26.0, 0.2), tv((0, -0.11, 10.5)), M["asphalt"], col_world, bevel=0.0)
     # Crosswalk stripes
     for i in range(6):
         add_box(f"XWalk_{i}", (0.85, 2.35, 0.02), tv((-4.0 + i * 1.6, 0.01, 4.15)), M["line_w"], col_world, bevel=0.005)
@@ -848,19 +848,19 @@ def build_scene(args):
     # ── Subsurface Cutaway (reinforced concrete + steel rebar + 4 heavy anchor bolts!) ──
     add_box("SubEarthL", (3.6, 2.2, 1.8), tv((-2.55, -1.02, -0.35)), M["earth"], col_sub, bevel=0.02)
     add_box("SubEarthR", (3.6, 2.2, 1.8), tv((2.55, -1.02, -0.35)), M["earth"], col_sub, bevel=0.02)
-    add_box("SubSlab", (1.58, 1.55, 1.15), tv((0.0, -0.68, -0.1)), M["concrete"], col_sub, bevel=0.02)
-    # Steel rebar grid inside cutaway face
-    for rx in (-0.52, -0.26, 0.0, 0.26, 0.52):
-        add_cyl(f"RebarV_{rx}", 0.022, 1.0, tv((rx, -0.68, 0.69)), M["steel_dk"], col_sub, verts=10)
-    for ry in (-0.34, -0.62, -0.90):
-        add_cyl(f"RebarH_{ry}", 0.022, 1.38, tv((0.0, ry, 0.69)), M["steel_dk"], col_sub, rot=(0, math.radians(90), 0), verts=10)
-    # Steel base plate & 4 thick anchor bolts with hex nuts
-    add_box("BasePlate", (1.06, 0.94, 0.07), tv((0.0, -0.02, -0.05)), M["steel"], col_sub, bevel=0.01)
-    for bx in (-0.36, 0.36):
-        for bz in (-0.36, 0.26):
-            add_cyl(f"AnchorBolt_{bx}_{bz}", 0.048, 0.88, tv((bx, -0.44, bz)), M["chrome"], col_sub, verts=12)
-            add_cyl(f"AnchorNut_{bx}_{bz}", 0.078, 0.07, tv((bx, 0.03, bz)), M["brass"], col_sub, verts=6)
-            add_cyl(f"AnchorHook_{bx}_{bz}", 0.068, 0.16, tv((bx, -0.82, bz)), M["steel_dk"], col_sub, rot=(0, math.radians(90), 0), verts=8)
+    sub_slab = add_box("SubSlab", (1.62, 1.25, 1.15), tv((0.0, -0.68, -0.05)), M["concrete"], col_sub, bevel=0.02)
+    # Bright crisp front rebar grid (placed cleanly OUTSIDE concrete face at z=+0.60 so visible!)
+    for rx in (-0.54, -0.27, 0.0, 0.27, 0.54):
+        add_cyl(f"RebarV_{rx}", 0.024, 1.04, tv((rx, -0.68, 0.60)), M["atm_red"], col_sub, verts=10)
+    for ry in (-0.30, -0.60, -0.90):
+        add_cyl(f"RebarH_{ry}", 0.024, 1.42, tv((0.0, ry, 0.60)), M["atm_red"], col_sub, rot=(0, math.radians(90), 0), verts=10)
+    # Steel base plate & 4 thick anchor bolts with bright brass hex nuts (placed clearly in front!)
+    add_box("BasePlate", (1.16, 0.96, 0.09), tv((0.0, -0.01, 0.08)), M["steel"], col_sub, bevel=0.015)
+    for bx in (-0.38, 0.38):
+        for bz in (-0.25, 0.36):
+            add_cyl(f"AnchorBolt_{bx}_{bz}", 0.052, 0.92, tv((bx, -0.46, bz)), M["chrome"], col_sub, verts=12)
+            add_cyl(f"AnchorNut_{bx}_{bz}", 0.085, 0.075, tv((bx, 0.04, bz)), M["gold"], col_sub, verts=6)
+            add_cyl(f"AnchorHook_{bx}_{bz}", 0.075, 0.19, tv((bx, -0.84, bz)), M["gold"], col_sub, rot=(0, math.radians(90), 0), verts=8)
 
     # ── ATM Machine (Detachable plastic front armor + Steel Safe + Internal Vault Cutaway!) ──
     atm_root = add_empty("ATM_root", loc=tv((0.0, 0.0, -0.05)), col=col_atm)
@@ -876,11 +876,11 @@ def build_scene(args):
     for k in range(4):
         ang = k * math.pi * 0.5
         sp = add_cyl(f"WheelSpoke_{k}", 0.018, 0.24, (0, -0.035, 0), M["chrome"], col_atm, rot=(0, ang, 0), parent=wheel_piv)
-    # Top plastic armor shell (slides/pries forward at Frame 0 & peels away!)
-    front_shell = add_empty("FrontShell", loc=tv((0.0, 0.0, 0.36)), parent=atm_root, col=col_atm)
+    # Top plastic armor shell (slides/pries forward at Frame 0 & peels away! Offset prevents z-fighting!)
+    front_shell = add_empty("FrontShell", loc=tv((0.0, 0.0, 0.40)), parent=atm_root, col=col_atm)
     add_box("ShellPanel", (1.06, 0.12, 1.92), tv((0.0, 0.96, 0.0)), M["atm_front"], col_atm, bevel=0.032, parent=front_shell)
-    add_box("ShellTrim", (1.10, 0.08, 0.22), tv((0.0, 1.88, 0.02)), M["atm_body"], col_atm, bevel=0.022, parent=front_shell)
-    add_text_3d("AtmHeaderTxt", "ATM", 0.15, 0.015, tv((0.0, 1.88, 0.07)), (math.radians(90), 0, 0), M["line_w"], col_atm, parent=front_shell)
+    add_box("ShellTrim", (1.10, 0.10, 0.24), tv((0.0, 1.88, 0.045)), M["atm_body"], col_atm, bevel=0.022, parent=front_shell)
+    add_text_3d("AtmHeaderTxt", "ATM", 0.15, 0.015, tv((0.0, 1.88, 0.105)), (math.radians(90), 0, 0), M["line_w"], col_atm, parent=front_shell)
     # Glowing ATM screen + recessed frame
     add_box("ScreenBezel", (0.58, 0.06, 0.44), tv((-0.09, 1.44, 0.05)), M["ink"], col_atm, bevel=0.018, parent=front_shell)
     add_box("ScreenGlow", (0.50, 0.02, 0.36), tv((-0.09, 1.44, 0.075)), M["atm_screen"], col_vfx, bevel=0.0, parent=front_shell)
@@ -895,30 +895,36 @@ def build_scene(args):
     card_bezel = add_empty("CardBezel", loc=tv((0.30, 1.22, 0.075)), parent=front_shell, col=col_atm)
     add_box("BezelBody", (0.19, 0.11, 0.16), (0, 0, 0), M["atm_green"], col_atm, bevel=0.018, parent=card_bezel)
     add_box("BezelSlot", (0.11, 0.06, 0.022), (0, -0.045, 0), M["ink"], col_atm, bevel=0.0, parent=card_bezel)
-    # Fake skimmer clip-on + blue chip card
-    skimmer_obj = add_box("FakeSkimmer", (0.21, 0.125, 0.175), tv((0.30, 1.22, 0.44)), M["skimmer"], col_atm, bevel=0.018)
+    # Fake skimmer clip-on + blue chip card (sleek housing with slot lip!)
+    skimmer_obj = add_empty("FakeSkimmer", loc=tv((0.30, 1.22, 0.49)), col=col_atm)
+    add_box("SkimBody", (0.21, 0.07, 0.17), (0, 0, 0), M["skimmer"], col_atm, bevel=0.018, parent=skimmer_obj)
+    add_box("SkimSlotLip", (0.12, 0.04, 0.032), (0, -0.04, 0), M["ink"], col_atm, bevel=0.004, parent=skimmer_obj)
     card_obj = add_box("BankCard", (0.11, 0.17, 0.014), tv((0.30, 1.22, 0.62)), M["card_blue"], col_atm, bevel=0.004)
 
-    # ── Internal Relocker Vault Cutaway (Glass Plate + Shards + Coil Springs + Steel Pins!) ──
-    relock_root = add_empty("RelockRoot", loc=tv((0.0, 1.02, 0.44)), col=col_atm)
-    add_box("RelockFrame", (0.86, 0.20, 0.68), (0, 0, 0), M["steel_dk"], col_atm, bevel=0.015, parent=relock_root)
-    glass_plate = add_box("GlassPlate", (0.64, 0.03, 0.44), (0, -0.09, 0), M["glass_relock"], col_vfx, bevel=0.006, parent=relock_root)
+    # ── Internal Relocker Vault Cutaway (HOLLOW Open Frame + Glass Shards + Brass Springs + Pins!) ──
+    relock_root = add_empty("RelockRoot", loc=tv((0.0, 1.02, 0.46)), col=col_atm)
+    add_box("RelockBack", (0.86, 0.04, 0.72), (0, 0.12, 0), M["steel_dk"], col_atm, bevel=0.008, parent=relock_root)
+    add_box("RelockTop", (0.90, 0.24, 0.07), (0, 0.02, 0.36), M["steel"], col_atm, bevel=0.012, parent=relock_root)
+    add_box("RelockBot", (0.90, 0.24, 0.07), (0, 0.02, -0.36), M["steel"], col_atm, bevel=0.012, parent=relock_root)
+    add_box("RelockSideL", (0.07, 0.24, 0.72), (-0.42, 0.02, 0), M["steel"], col_atm, bevel=0.012, parent=relock_root)
+    add_box("RelockSideR", (0.07, 0.24, 0.72), (0.42, 0.02, 0), M["steel"], col_atm, bevel=0.012, parent=relock_root)
+    glass_plate = add_box("GlassPlate", (0.68, 0.028, 0.44), (0, -0.10, 0), M["glass_relock"], col_vfx, bevel=0.006, parent=relock_root)
     # 12 flying 3D glass shards
     rng = random.Random(42)
     shards = []
     for i in range(12):
-        sx = (i % 4 - 1.5) * 0.14
+        sx = (i % 4 - 1.5) * 0.15
         sz = (i // 4 - 1.0) * 0.12
-        sh = add_box(f"Shard_{i}", (0.12, 0.02, 0.10), (sx, -0.10, sz), M["glass_relock"], col_vfx, bevel=0.0, parent=relock_root)
-        shards.append((sh, Vector((sx, -0.10, sz)), Vector((rng.uniform(-0.7, 0.7), rng.uniform(-0.9, -0.2), rng.uniform(-0.4, 0.6))), Vector((rng.uniform(2, 6), rng.uniform(2, 6), rng.uniform(2, 6)))))
+        sh = add_box(f"Shard_{i}", (0.12, 0.02, 0.10), (sx, -0.11, sz), M["glass_relock"], col_vfx, bevel=0.0, parent=relock_root)
+        shards.append((sh, Vector((sx, -0.11, sz)), Vector((rng.uniform(-0.7, 0.7), rng.uniform(-0.9, -0.2), rng.uniform(-0.4, 0.6))), Vector((rng.uniform(2, 6), rng.uniform(2, 6), rng.uniform(2, 6)))))
     # 4 helical brass coil springs + machined steel lock pins shooting straight down into sockets!
     pins = []
     springs = []
     for i in range(4):
         px = -0.24 + i * 0.16
-        sp = add_coil_spring(f"Spring_{i}", 0.036, 0.009, 6, 0.20, (px, -0.02, 0.29), M["brass"], col_atm, parent=relock_root)
-        pn = add_cyl(f"LockPin_{i}", 0.024, 0.22, (px, -0.02, 0.05), M["chrome"], col_atm, verts=16, bevel=0.004, parent=relock_root)
-        add_cyl(f"PinSocket_{i}", 0.038, 0.12, (px, -0.02, -0.24), M["steel"], col_atm, verts=16, parent=relock_root)
+        sp = add_coil_spring(f"Spring_{i}", 0.038, 0.011, 6, 0.22, (px, -0.02, 0.30), M["gold"], col_atm, parent=relock_root)
+        pn = add_cyl(f"LockPin_{i}", 0.028, 0.24, (px, -0.02, 0.06), M["chrome"], col_atm, verts=16, bevel=0.004, parent=relock_root)
+        add_cyl(f"PinSocket_{i}", 0.044, 0.12, (px, -0.02, -0.25), M["atm_red"], col_atm, verts=16, parent=relock_root)
         springs.append(sp)
         pins.append(pn)
 
@@ -979,9 +985,9 @@ def build_scene(args):
         spd = rng.uniform(0.6, 1.8)
         sparks.append((sp, Vector((math.cos(ang) * spd, -abs(math.sin(ang)) * spd, elev * spd)), rng.uniform(0, 1)))
 
-    # Color-coded invisible forces (Lockopia #7 rule: Cyan = RF, Orange = EMI jammer!)
-    rf_rings = [add_torus(f"RFRing_{i}", 0.16, 0.014, tv((0.30, 1.22, 0.46)), M["rf_cyan"], col_vfx, rot=(math.radians(90), 0, 0)) for i in range(3)]
-    emi_rings = [add_torus(f"EMIRing_{i}", 0.20, 0.022, tv((0.30, 1.22, 0.48)), M["emi_orange"], col_vfx, rot=(math.radians(90), 0, 0)) for i in range(3)]
+    # Color-coded invisible forces (Lockopia #7 rule: Crisp bright thin Cyan = RF, Orange = EMI jammer!)
+    rf_rings = [add_torus(f"RFRing_{i}", 0.16, 0.009, tv((0.30, 1.22, 0.50)), M["rf_cyan"], col_vfx, rot=(math.radians(90), 0, 0), maj_seg=48) for i in range(3)]
+    emi_rings = [add_torus(f"EMIRing_{i}", 0.20, 0.014, tv((0.30, 1.22, 0.52)), M["emi_orange"], col_vfx, rot=(math.radians(90), 0, 0), maj_seg=48) for i in range(3)]
 
     # ── First-Person POV Hand (clipping fake skimmer on close-up shot!) ──
     pov_hand = add_empty("POVHand", loc=tv((0.30, 1.18, 0.85)), col=col_chars)
@@ -1074,46 +1080,46 @@ def build_scene(args):
             key_e, fill_e, rim_e = 3.4, 0.95, 1.15
             sun_pitch = math.radians(48)
             lamp_e = 0.0
-            cb.gain = (1.03, 1.03, 1.05)
-            cb.gamma = (1.00, 1.01, 1.02)
-            cb.lift = (0.98, 0.99, 1.02)
+            cb.gain = (1.18, 1.18, 1.20)
+            cb.gamma = (1.08, 1.09, 1.10)
+            cb.lift = (1.02, 1.03, 1.05)
         elif t < 42.0:
             k = smooth((t - 24.0) / 6.0)
-            sky_c = lerp_rgb(hex_rgb("#6bbcf0"), hex_rgb("#ea965d"), k)
+            sky_c = lerp_rgb(hex_rgb("#6bbcf0"), hex_rgb("#f09e60"), k)
             key_c = lerp_rgb(hex_rgb("#fff6e5"), hex_rgb("#ffb066"), k)
             key_e = lerp(3.4, 2.8, k)
             fill_e = lerp(0.95, 0.72, k)
             rim_e = lerp(1.15, 1.45, k)
             sun_pitch = lerp(math.radians(48), math.radians(24), k)
             lamp_e = lerp(0.0, 26.0, k)
-            cb.gain = (lerp(1.03, 1.14, k), lerp(1.03, 0.96, k), lerp(1.05, 0.84, k))
-            cb.gamma = (lerp(1.00, 1.05, k), lerp(1.01, 0.98, k), lerp(1.02, 0.92, k))
-            cb.lift = (lerp(0.98, 1.03, k), lerp(0.99, 0.96, k), lerp(1.02, 0.93, k))
+            cb.gain = (lerp(1.18, 1.28, k), lerp(1.18, 1.08, k), lerp(1.20, 0.92, k))
+            cb.gamma = (lerp(1.08, 1.12, k), lerp(1.09, 1.04, k), lerp(1.10, 0.96, k))
+            cb.lift = (lerp(1.02, 1.06, k), lerp(1.03, 1.00, k), lerp(1.05, 0.96, k))
         elif t < T["loopIn"]:
             k = smooth((t - 42.0) / 4.5)
-            sky_c = lerp_rgb(hex_rgb("#ea965d"), hex_rgb("#1c294a"), k)
+            sky_c = lerp_rgb(hex_rgb("#f09e60"), hex_rgb("#223461"), k)
             key_c = lerp_rgb(hex_rgb("#ffb066"), hex_rgb("#8eb2ff"), k)
             key_e = lerp(2.8, 1.15, k)
             fill_e = lerp(0.72, 0.45, k)
             rim_e = lerp(1.45, 1.55, k)
             sun_pitch = math.radians(32)
             lamp_e = lerp(26.0, 95.0, k)
-            pulse = 0.08 * (0.5 + 0.5 * math.sin(t * 12.0)) if (T["vibeIn"] <= t < T["inkOut"]) else 0.0
-            cb.gain = (lerp(1.14, 0.74 + pulse, k), lerp(0.96, 0.78, k), lerp(0.84, 1.06, k))
-            cb.gamma = (lerp(1.05, 0.80 + pulse, k), lerp(0.98, 0.82, k), lerp(0.92, 0.98, k))
-            cb.lift = (lerp(1.03, 0.90 + pulse * 0.5, k), lerp(0.96, 0.91, k), lerp(0.93, 1.04, k))
+            pulse = 0.10 * (0.5 + 0.5 * math.sin(t * 12.0)) if (T["vibeIn"] <= t < T["inkOut"]) else 0.0
+            cb.gain = (lerp(1.28, 0.90 + pulse, k), lerp(1.08, 0.94, k), lerp(0.92, 1.26, k))
+            cb.gamma = (lerp(1.12, 0.94 + pulse, k), lerp(1.04, 0.96, k), lerp(0.96, 1.12, k))
+            cb.lift = (lerp(1.06, 0.94 + pulse * 0.5, k), lerp(1.00, 0.95, k), lerp(0.96, 1.08, k))
         else:
             k = smooth((t - T["loopIn"]) / 3.0)
-            sky_c = lerp_rgb(hex_rgb("#1c294a"), hex_rgb("#73c2f5"), k)
+            sky_c = lerp_rgb(hex_rgb("#223461"), hex_rgb("#73c2f5"), k)
             key_c = lerp_rgb(hex_rgb("#8eb2ff"), hex_rgb("#fff7e8"), k)
             key_e = lerp(1.15, 3.6, k)
             fill_e = lerp(0.45, 1.05, k)
             rim_e = lerp(1.55, 1.25, k)
             sun_pitch = math.radians(46)
             lamp_e = lerp(95.0, 0.0, k)
-            cb.gain = (lerp(0.74, 1.05, k), lerp(0.78, 1.05, k), lerp(1.06, 1.07, k))
-            cb.gamma = (lerp(0.80, 1.02, k), lerp(0.82, 1.02, k), lerp(0.98, 1.03, k))
-            cb.lift = (lerp(0.90, 0.99, k), lerp(0.91, 1.00, k), lerp(1.04, 1.02, k))
+            cb.gain = (lerp(0.90, 1.20, k), lerp(0.94, 1.20, k), lerp(1.26, 1.22, k))
+            cb.gamma = (lerp(0.94, 1.09, k), lerp(0.96, 1.09, k), lerp(1.12, 1.10, k))
+            cb.lift = (lerp(0.94, 1.02, k), lerp(0.95, 1.03, k), lerp(1.08, 1.05, k))
 
         world.color = sky_c
         bg.inputs["Color"].default_value = (*sky_c, 1.0)
@@ -1124,9 +1130,10 @@ def build_scene(args):
         key_obj.rotation_euler = (sun_pitch, math.radians(16), math.radians(32))
         lamp_lt.energy = lamp_e
 
-        # 3) Walk background pedestrian extra continuously along sidewalk!
-        walk_x = -5.2 + (t * 0.65) % 10.4
-        extra["root"].location = tv((walk_x, 0.0, 1.85))
+        # 3) Walk background pedestrian extra cleanly on the far sidewalk lane (never blocking host/ATM!)
+        walk_x = -5.4 + (t * 0.55) % 4.0
+        extra["root"].location = tv((walk_x, 0.0, 2.35))
+        set_tree_vis(extra["root"], (t >= T["vaultIn"] and t < T["truckIn"]) or t >= T["loopIn"] + 2.5)
         wc = math.sin(t * 6.5) * 0.42
         pose_char(extra, hip_l=(wc, 0, 0), hip_r=(-wc, 0, 0),
                   knee_l=(max(0, -wc) * 0.6, 0, 0), knee_r=(max(0, wc) * 0.6, 0, 0),
@@ -1143,8 +1150,11 @@ def build_scene(args):
         in_skim = T["skimIn"] <= t < T["skimOut"]
         in_pov = T["skimIn"] <= t < wt(170)
 
-        # Subsurface sidewalk slab opens cleanly during anchor bolts shot
+        # Subsurface sidewalk & road open cleanly during anchor bolts shot!
         set_vis(sw_front, not in_sub)
+        set_vis(road_obj, not in_sub)
+        for so in col_sub.objects:
+            set_vis(so, in_sub)
         set_tree_vis(truck_root, in_truck)
         for cl in chain_links:
             set_vis(cl, in_truck)
@@ -1156,35 +1166,35 @@ def build_scene(args):
         set_tree_vis(relock_root, in_glass)
         set_tree_vis(shock_root, in_vibe)
         set_tree_vis(cash_root, in_ink)
-        set_vis(skimmer_obj, in_skim)
+        set_tree_vis(skimmer_obj, in_skim)
         set_vis(card_obj, t >= T["cardIn"] and in_skim)
         set_tree_vis(pov_hand, in_pov)
 
         # 5) ATM Shell peel, safe door swing, handle jam twist, card bezel jitter!
         pry_k = smooth((t - T["pryStart"]) / max(0.01, T["pryEnd"] - T["pryStart"])) if t >= T["pryStart"] else 0.0
         if t < T["pryEnd"]:
-            # Frame 0 active pry jiggle!
             jig = math.sin(t * 28.0) * 0.035 if t < T["vaultIn"] else 0.0
-            front_shell.location = tv((0.0, 0.0, 0.36 + pry_k * 0.28 + max(0, jig)))
+            front_shell.location = tv((0.0, 0.0, 0.40 + pry_k * 0.28 + max(0, jig)))
             front_shell.rotation_euler = (math.radians(-6.0 * pry_k - 3.5 * abs(jig)), 0, 0)
+            set_tree_vis(front_shell, True)
+            set_tree_vis(safe_door_piv, pry_k > 0.25)
         elif in_glass or in_vibe or in_ink:
             front_shell.location = tv((0.0, 0.0, 1.35))
             set_tree_vis(front_shell, False)
+            set_tree_vis(safe_door_piv, not in_glass)
         else:
-            front_shell.location = tv((0.0, 0.0, 0.36))
+            front_shell.location = tv((0.0, 0.0, 0.40))
             front_shell.rotation_euler = (0, 0, 0)
             set_tree_vis(front_shell, True)
+            set_tree_vis(safe_door_piv, False)
 
-        # Safe vault door opens for INK PACKS & relocker reveal (unobstructed cutaways!)
+        # Safe vault door opens for INK PACKS & stays cleanly tucked for relocker reveal!
         if in_ink:
             open_k = smooth((t - T["inkIn"]) / 0.55)
-            set_tree_vis(safe_door_piv, True)
             safe_door_piv.rotation_euler = (0, 0, math.radians(-115.0 * open_k))
-        elif in_glass:
-            set_tree_vis(safe_door_piv, True)
-            safe_door_piv.rotation_euler = (0, 0, math.radians(-108.0))
+        elif in_vibe:
+            safe_door_piv.rotation_euler = (0, 0, 0)
         else:
-            set_tree_vis(safe_door_piv, True)
             safe_door_piv.rotation_euler = (0, 0, 0)
 
         # Safe wheel resistance twist (~18 deg) against jammed pins!
@@ -1276,24 +1286,34 @@ def build_scene(args):
         else:
             alarm_lt.energy = 0.0
 
-        # 12) Ink packs exploding magenta splatter across cash cassettes!
+        # 12) Ink packs exploding magenta splatter that STICKS across cash cassettes!
         if in_ink:
             ib = max(0.0, t - T["inkBurst"])
-            for d, vel in ink_droplets:
+            prog = min(ib, 0.42)
+            for idx_d, (d, vel) in enumerate(ink_droplets):
                 if ib > 0.0:
                     set_vis(d, True)
-                    d.location = Vector((0.0, -0.10, 0.04)) + Vector((vel.x * min(ib, 0.85), vel.y * min(ib, 0.85), vel.z * min(ib, 0.85) - 1.35 * min(ib, 0.85) ** 2))
-                    sc = clamp(ib * 5.0, 0.2, 1.35)
-                    d.scale = (sc, sc, sc)
+                    if idx_d < 14:
+                        # Sticky bright magenta dye blobs saturating every green bill stack!
+                        bx = ((idx_d % 4) - 1.5) * 0.16 + math.sin(idx_d * 3.1) * 0.04
+                        bz = -0.10 + (idx_d // 4) * 0.08
+                        d.location = Vector((bx, -0.22 - (idx_d % 2) * 0.02, bz))
+                        sc = clamp(ib * 3.8, 0.25, 1.45)
+                        d.scale = (sc * 1.15, sc * 0.45, sc * 1.1)
+                    else:
+                        # Mid-air radial burst droplets!
+                        d.location = Vector((0.0, -0.20, 0.02)) + Vector((vel.x * prog * 0.72, vel.y * prog * 0.55, vel.z * prog * 0.72))
+                        sc = clamp(ib * 4.5, 0.2, 1.15)
+                        d.scale = (sc, sc, sc)
                 else:
                     set_vis(d, False)
 
         # 13) Fake skimmer POV slide-on, card jitter & cyan RF vs orange EMI wave arcs!
         if in_skim:
             sk_k = smooth((t - T["skimIn"]) / 1.4)
-            skimmer_obj.location = tv((0.30, 1.22, lerp(0.68, 0.44, sk_k)))
+            skimmer_obj.location = tv((0.30, 1.22, lerp(0.72, 0.49, sk_k)))
             if in_pov:
-                pov_hand.location = tv((0.30, 1.18, lerp(0.76, 0.50, sk_k)))
+                pov_hand.location = tv((0.30, 1.18, lerp(0.84, 0.56, sk_k)))
             if t >= T["cardIn"]:
                 card_k = smooth((t - T["cardIn"]) / 0.8)
                 card_bezel.location = tv((0.30 + math.sin(t * 58.0) * 0.018, 1.22, 0.075))
@@ -1325,9 +1345,9 @@ def build_scene(args):
         thief["root"].location = tv((-0.56, bob * 0.8, 0.65))
         builder["root"].location = tv((-1.05, bob * 0.7, 0.32))
 
-        # Hide builder except on engineering reveal beats; keep host & thief active!
-        set_tree_vis(builder["root"], in_sub or in_glass or (T["vaultIn"] <= t < T["vaultOut"]) or t >= T["loopIn"])
-        set_tree_vis(thief["root"], not in_pov and (t < T["truckOut"] or in_torch or in_ink))
+        # Hide builder except on engineering reveal beats; keep host & thief cleanly framed (no clipping!)
+        set_tree_vis(builder["root"], in_sub or (T["vaultIn"] <= t < T["vaultOut"]) or t >= T["loopIn"])
+        set_tree_vis(thief["root"], not in_pov and not in_glass and not in_vibe and (t < T["truckOut"] or in_torch or in_ink))
 
         if t < T["pryEnd"]:
             # Thief actively yanking crowbar with angry brow!
