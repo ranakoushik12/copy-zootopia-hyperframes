@@ -53,7 +53,7 @@ SHOTS = [
     (wt(170), wt(176), [-0.5, 1.44, 2.1],   [0.3, 1.22, 0.24],   [0.15, 1.36, 1.75],  [0.3, 1.22, 0.24],  44),
     (wt(176), wt(184), [0.85, 1.42, 1.6],   [0.3, 1.22, 0.24],   [0.58, 1.36, 1.3],   [0.3, 1.22, 0.24],  42),
     (wt(184), wt(191), [1.35, 1.52, 2.35],  [0.3, 1.22, 0.24],   [0.85, 1.42, 1.95],  [0.3, 1.22, 0.24],  44),
-    (wt(191), wt(198), [4.2, 5.0, 5.9],     [0.35, 1.15, -0.15], [3.05, 2.25, 5.35],  [0.35, 1.2, 0.0],   48),
+    (wt(191), wt(198), [4.3, 4.9, 6.4],     [0.3, 1.35, -0.25],  [3.15, 2.35, 5.7],   [0.3, 1.3, -0.1],   50),
     (wt(198), TOTAL_DUR,[2.6, 1.98, 5.2],   [0.2, 1.25, 0.0],    [1.15, 1.52, 2.35],  [0.28, 1.32, 0.15], 46),
 ]
 
@@ -247,26 +247,38 @@ HTML = f'''<!doctype html>
         gx.fillStyle = "#0d0f14"; gx.font = "900 28px sans-serif"; gx.fillText("CASH", 44, 150);
         const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
       }}
+      function gaugeTex() {{
+        const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+        const gx = c.getContext("2d");
+        gx.fillStyle = "#141923"; gx.beginPath(); gx.arc(128, 128, 124, 0, Math.PI*2); gx.fill();
+        gx.lineWidth = 24; gx.lineCap = "round";
+        gx.strokeStyle = "#22c55e"; gx.beginPath(); gx.arc(128, 128, 92, Math.PI*0.8, Math.PI*1.38); gx.stroke();
+        gx.strokeStyle = "#facc15"; gx.beginPath(); gx.arc(128, 128, 92, Math.PI*1.38, Math.PI*1.72); gx.stroke();
+        gx.strokeStyle = "#ef4444"; gx.beginPath(); gx.arc(128, 128, 92, Math.PI*1.72, Math.PI*2.2); gx.stroke();
+        gx.fillStyle = "#e5e7eb"; gx.font = "900 28px sans-serif"; gx.textAlign = "center";
+        gx.fillText("SHOCK", 128, 206);
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+      }}
       function faceTex(kind, mood = "happy") {{
         const c = document.createElement("canvas"); c.width = 256; c.height = 256;
         const gx = c.getContext("2d");
-        gx.fillStyle = "#eab48a"; gx.fillRect(0, 0, 256, 256);
+        gx.clearRect(0, 0, 256, 256);
         if (kind === "burglar") {{
-          gx.fillStyle = "#151820"; gx.beginPath(); gx.roundRect(38, 88, 180, 52, 26); gx.fill();
+          gx.fillStyle = "#151820"; gx.beginPath(); gx.roundRect(28, 86, 200, 56, 28); gx.fill();
         }}
-        for (const ex of [92, 164]) {{
+        for (const ex of [90, 166]) {{
           gx.fillStyle = "#fff"; gx.beginPath(); gx.ellipse(ex, 114, 19, 22, 0, 0, Math.PI*2); gx.fill();
           gx.fillStyle = "#0d0f14"; gx.beginPath(); gx.arc(ex, 114, 10, 0, Math.PI*2); gx.fill();
           if (kind !== "burglar") {{
-            gx.strokeStyle = "#0d0f14"; gx.lineWidth = 8; gx.lineCap = "round";
-            gx.beginPath(); gx.moveTo(ex-22, 78); gx.lineTo(ex+22, mood === "wow" ? 68 : 80); gx.stroke();
+            gx.strokeStyle = "#0d0f14"; gx.lineWidth = 9; gx.lineCap = "round";
+            gx.beginPath(); gx.moveTo(ex-22, 76); gx.lineTo(ex+22, mood === "wow" ? 64 : 78); gx.stroke();
           }}
         }}
-        gx.strokeStyle = "#0d0f14"; gx.lineWidth = 8; gx.lineCap = "round";
+        gx.strokeStyle = "#0d0f14"; gx.lineWidth = 9; gx.lineCap = "round";
         if (mood === "wow") {{
-          gx.fillStyle = "#1e1a20"; gx.beginPath(); gx.ellipse(128, 178, 22, 26, 0, 0, Math.PI*2); gx.fill(); gx.stroke();
+          gx.fillStyle = "#1e1a20"; gx.beginPath(); gx.ellipse(128, 182, 22, 26, 0, 0, Math.PI*2); gx.fill(); gx.stroke();
         }} else {{
-          gx.beginPath(); gx.arc(128, 160, 32, Math.PI*0.14, Math.PI*0.86); gx.stroke();
+          gx.beginPath(); gx.arc(128, 160, 34, Math.PI*0.14, Math.PI*0.86); gx.stroke();
         }}
         const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
       }}
@@ -373,18 +385,23 @@ HTML = f'''<!doctype html>
         const hR = cel(new THREE.SphereGeometry(0.085, 10, 10), 0xeab48a, 1.08);
         hR.position.y = -0.44; armR.add(hR);
 
-        // True round sphere head + canvas face decal
-        const head = cel(new THREE.SphereGeometry(0.26, 20, 18), 0xeab48a, 1.055);
+        // True round sphere head + curved transparent spherical face patch (ZERO square edges!)
+        const head = cel(new THREE.SphereGeometry(0.26, 24, 20), 0xeab48a, 1.055);
         head.position.y = 1.66; g.add(head);
-        const face = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.38), new THREE.MeshBasicMaterial({{ map: faceTex(kind, mood), transparent: false }}));
-        face.position.set(0, 1.66, 0.245); g.add(face);
+        const facePatch = new THREE.Mesh(
+          new THREE.SphereGeometry(0.268, 20, 16, Math.PI * 0.24, Math.PI * 0.52, Math.PI * 0.26, Math.PI * 0.48),
+          new THREE.MeshBasicMaterial({{ map: faceTex(kind, mood), transparent: true, depthWrite: false }})
+        );
+        facePatch.position.y = 1.66;
+        facePatch.rotation.y = 0; // faces +Z with Three.js SphereGeometry phi=PI/2 at +Z
+        g.add(facePatch);
         // Ears
         for (const es of [-0.26, 0.26]) {{
           const ear = cel(new THREE.SphereGeometry(0.065, 10, 10), 0xd8a078, 1.08);
           ear.position.set(es, 1.66, 0); g.add(ear);
         }}
-        // Curved dome hat (beanie / hard hat / cap bill)
-        const dome = cel(new THREE.SphereGeometry(0.275, 20, 12, 0, Math.PI*2, 0, Math.PI*0.54), hat, 1.05);
+        // Curved dome hat (beanie / hard hat / rounded cap bill)
+        const dome = cel(new THREE.SphereGeometry(0.275, 22, 12, 0, Math.PI*2, 0, Math.PI*0.54), hat, 1.05);
         dome.position.y = 1.7; g.add(dome);
         if (isBurg) {{
           const cuff = cel(new THREE.TorusGeometry(0.265, 0.048, 8, 24), 0x252b36, 1.0);
@@ -393,8 +410,8 @@ HTML = f'''<!doctype html>
           const brim = cel(new THREE.CylinderGeometry(0.34, 0.34, 0.035, 24), 0xe2e8f0, 1.03);
           brim.position.y = 1.71; g.add(brim);
         }} else {{
-          const bill = cel(new THREE.BoxGeometry(0.34, 0.035, 0.26), 0x1d232d, 1.05);
-          bill.position.set(0, 1.71, 0.26); g.add(bill);
+          const bill = cel(new THREE.CylinderGeometry(0.21, 0.22, 0.03, 20), 0x1d232d, 1.06);
+          bill.scale.set(1.05, 1, 1.25); bill.position.set(0, 1.72, 0.21); bill.rotation.x = 0.08; g.add(bill);
         }}
         g.userData = {{ armL, armR, head }};
         return g;
@@ -482,8 +499,13 @@ HTML = f'''<!doctype html>
 
       const gaugeG = new THREE.Group(); gaugeG.position.set(0,1.52,0.52); gaugeG.visible = false; scene.add(gaugeG);
       const gd = cel(new THREE.CylinderGeometry(0.28,0.28,0.06,24), 0x1b222b, 1.05); gd.rotation.x = Math.PI/2; gaugeG.add(gd);
-      const needle = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.24,0.03), new THREE.MeshBasicMaterial({{ color: 0xff3b3b }}));
-      needle.position.set(0,0,0.045); gaugeG.add(needle);
+      const gFace = new THREE.Mesh(new THREE.CircleGeometry(0.26, 28), new THREE.MeshBasicMaterial({{ map: gaugeTex() }}));
+      gFace.position.z = 0.034; gaugeG.add(gFace);
+      const needle = new THREE.Group(); needle.position.z = 0.045; gaugeG.add(needle);
+      const nBar = new THREE.Mesh(new THREE.BoxGeometry(0.026,0.2,0.02), new THREE.MeshBasicMaterial({{ color: 0xff3b3b }}));
+      nBar.position.y = 0.085; needle.add(nBar);
+      const nPin = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), new THREE.MeshBasicMaterial({{ color: 0xf8fafc }}));
+      nPin.position.z = 0.015; needle.add(nPin);
 
       const skimG = new THREE.Group(); skimG.position.set(0.32,1.22,0.3); skimG.visible = false; scene.add(skimG);
       const skimBody = cel(new THREE.BoxGeometry(0.3,0.2,0.09), 0x15181f, 1.06); skimG.add(skimBody);
@@ -572,8 +594,10 @@ HTML = f'''<!doctype html>
           }});
         }}
 
-        const vCut = Math.max(ramp(t,T.vaultIn,T.vaultIn+0.55)*(1-ramp(t,T.vaultOut,T.vaultOut+0.45)), ramp(t,T.loopIn,T.loopIn+0.7)*0.45);
+        const vCut = ramp(t,T.vaultIn,T.vaultIn+0.55)*(1-ramp(t,T.vaultOut,T.vaultOut+0.45));
         vR.position.x = 0.48 + vCut*0.55; vDoorG.rotation.y = vCut*1.15;
+        // Keep vault steel door completely open/hidden during INK PACKS burst so green->stained bills are visible!
+        vDoorG.visible = !(t >= T.inkIn && t < T.inkOut);
 
         const showTruck = t >= T.truckIn && t < T.subIn;
         truck.visible = showTruck;
