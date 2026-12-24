@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.hyperframes/
+out/
+chunks/
+blender_3d.mp4

@@ -87,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        chunk: [0, 1, 2, 3]
+        chunk: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
 
@@ -103,13 +103,13 @@ jobs:
           tar -xf /tmp/blender.tar.xz -C "$HOME/blender" --strip-components=1
           rm -f /tmp/blender.tar.xz
 
-      - name: Render chunk ${{ matrix.chunk }}/4
+      - name: Render chunk ${{ matrix.chunk }}/6
         run: |
           W=$(echo "${{ inputs.resolution }}" | cut -dx -f1)
           H=$(echo "${{ inputs.resolution }}" | cut -dx -f2)
           FPS=${{ inputs.fps }}
           TOTAL=$(( 5983 * FPS / 100 ))
-          PER=$(( (TOTAL + 3) / 4 ))
+          PER=$(( (TOTAL + 5) / 6 ))
           S=$(( ${{ matrix.chunk }} * PER + 1 ))
           E=$(( (${{ matrix.chunk }} + 1) * PER ))
           if [ "$E" -gt "$TOTAL" ]; then E=$TOTAL; fi
@@ -144,7 +144,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Download all 4 Blender chunks
+      - name: Download all 6 Blender chunks
         uses: actions/download-artifact@v4
         with:
           pattern: blender-chunk-*
@@ -164,7 +164,10 @@ jobs:
 
       - name: Stitch Blender chunks + build HyperFrames overlay composition
         run: |
-          printf "file '%s'\n" "$(pwd)/chunks/chunk_0.mp4" "$(pwd)/chunks/chunk_1.mp4" "$(pwd)/chunks/chunk_2.mp4" "$(pwd)/chunks/chunk_3.mp4" > concat.txt
+          : > concat.txt
+          for i in 0 1 2 3 4 5; do
+            printf "file '%s'\n" "$(pwd)/chunks/chunk_${i}.mp4" >> concat.txt
+          done
           ffmpeg -hide_banner -loglevel error -y -f concat -safe 0 -i concat.txt \
             -c copy -movflags +faststart "${{ inputs.project }}/blender_3d.mp4"
           # Ensure crisp 1080x1920 source for HyperFrames video layer if rendered at 720p
