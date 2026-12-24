@@ -60,6 +60,7 @@ HTML = f'''<!doctype html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
     <style>
       * {{ margin: 0; padding: 0; box-sizing: border-box; }}
       html, body {{
@@ -105,7 +106,7 @@ HTML = f'''<!doctype html>
   </head>
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="{TOTAL_DUR}" data-width="1080" data-height="1920" data-fps="30">
-      <video id="blender-vid" src="./blender_3d.mp4" data-start="0" data-duration="{TOTAL_DUR}" data-track-index="0" muted playsinline></video>
+      <video id="blender-vid" class="clip" src="./blender_3d.mp4" data-start="0" data-duration="{TOTAL_DUR}" data-track-index="0" muted playsinline></video>
       <div id="vignette"></div>
       <div id="rtag"></div>
       <div id="lcd"><div class="k" id="lcd-k"></div><div class="v" id="lcd-v"></div></div>
@@ -168,17 +169,13 @@ HTML = f'''<!doctype html>
         }}
       }}
 
-      window.__hyperframesSeek = (t) => updateOverlays(t);
-      window.__renderAtTime = (t) => updateOverlays(t);
       updateOverlays(0);
-      const vid = document.getElementById("blender-vid");
-      let lastT = -1;
-      function tick() {{
-        const t = vid ? vid.currentTime : 0;
-        if (Math.abs(t - lastT) > 0.005) {{ lastT = t; updateOverlays(t); }}
-        requestAnimationFrame(tick);
-      }}
-      requestAnimationFrame(tick);
+      const tl = gsap.timeline({{ paused: true }});
+      const proxy = {{ t: 0 }};
+      tl.to(proxy, {{ t: {TOTAL_DUR}, duration: {TOTAL_DUR}, ease: "none", onUpdate: () => updateOverlays(proxy.t) }}, 0);
+      window.__timelines = window.__timelines || {{}};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
     </script>
   </body>
 </html>

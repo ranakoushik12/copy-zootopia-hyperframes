@@ -9,13 +9,19 @@ on:
         default: atm-blender
         type: string
       mode:
-        description: preview (14 keyframes + CPU speed benchmark) or full (parallel Blender -> HyperFrames MP4)
+        description: preview (14 keyframes), full (parallel Blender -> HyperFrames MP4), or assemble-only (reuse uploaded chunks)
         required: true
         default: preview
         type: choice
         options:
           - preview
           - full
+          - assemble-only
+      source_run_id:
+        description: For assemble-only mode, workflow run ID holding blender-chunk-0..5
+        required: false
+        default: ""
+        type: string
       samples:
         description: EEVEE render samples per frame (4-16)
         required: true
@@ -133,10 +139,13 @@ jobs:
           retention-days: 3
 
   assemble:
-    if: inputs.mode == 'full'
+    if: always() && ((inputs.mode == 'full' && needs.render-chunk.result == 'success') || inputs.mode == 'assemble-only')
     needs: render-chunk
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -144,12 +153,26 @@ jobs:
         with:
           node-version: 22
 
-      - name: Download all 6 Blender chunks
+      - name: Download all 6 Blender chunks (same run)
+        if: inputs.mode == 'full'
         uses: actions/download-artifact@v4
         with:
           pattern: blender-chunk-*
           path: chunks
           merge-multiple: true
+
+      - name: Download all 6 Blender chunks (reused source run)
+        if: inputs.mode == 'assemble-only'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p chunks chunks_raw
+          gh run download "${{ inputs.source_run_id }}" --repo "${{ github.repository }}" \
+            -n blender-chunk-0 -n blender-chunk-1 -n blender-chunk-2 \
+            -n blender-chunk-3 -n blender-chunk-4 -n blender-chunk-5 -D chunks_raw
+          find chunks_raw -name "chunk_*.mp4" -exec mv -f {} chunks/ \;
+          rm -rf chunks_raw
+          ls -lh chunks/
 
       - name: Install HyperFrames + Chromium + ffmpeg
         run: |
