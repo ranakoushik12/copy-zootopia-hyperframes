@@ -1,0 +1,12 @@
+{
+  "name": "copy-zootopia-hyperframes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "hyperframes render",
+    "snapshot": "hyperframes snapshot"
+  },
+  "dependencies": {
+    "hyperframes": "0.10.63"
+  }
+}

@@ -1,0 +1,108 @@
+name: Render HyperFrames 3D
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Subfolder containing index.html
+        required: true
+        default: atm-3d
+        type: string
+      mode:
+        description: preview (fast 12-shot contact sheet) or full (complete MP4)
+        required: true
+        default: preview
+        type: choice
+        options:
+          - preview
+          - full
+      quality:
+        description: HyperFrames render quality
+        required: true
+        default: looks
+        type: choice
+        options:
+          - draft
+          - looks
+          - delivery
+      fps:
+        description: Target FPS
+        required: true
+        default: "30"
+        type: string
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies and headless browser libs
+        run: |
+          npm install --no-audit --no-fund
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            ffmpeg libnspr4 libnss3 libatk1.0-0 libatk-bridge2.0-0 \
+            libcups2 libdrm2 libxkbcommon0 libxcomposite1 \
+            libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 \
+            libpango-1.0-0 libcairo2 fonts-liberation
+          npx @puppeteer/browsers install chrome-headless-shell@158.0.8127.107 --path "$HOME/.cache/hf-browser"
+
+      - name: Locate chrome-headless-shell
+        id: chrome
+        run: |
+          BIN=$(find "$HOME/.cache/hf-browser" -type f -name "chrome-headless-shell" | head -n 1)
+          echo "path=$BIN" >> "$GITHUB_OUTPUT"
+          "$BIN" --version
+
+      - name: Preview snapshot contact sheet
+        if: inputs.mode == 'preview'
+        env:
+          HYPERFRAMES_BROWSER_PATH: ${{ steps.chrome.outputs.path }}
+        run: |
+          npx hyperframes snapshot "${{ inputs.project }}" --no-browser-gpu \
+            --at 0,2.5,8.5,13.5,17.5,21.5,26,31,35.5,40,44,49.5,53.5,57.5
+          SNAP_DIR=$(ls -dt "${{ inputs.project }}"/.hyperframes/artifacts/snapshots/*/ | head -n 1)
+          mkdir -p out
+          ffmpeg -hide_banner -loglevel error -y -pattern_type glob -i "${SNAP_DIR}frame-*.png" \
+            -vf "scale=360:-1,tile=5x3" -frames:v 1 -q:v 3 out/preview_sheet.jpg
+          ls -lh out/preview_sheet.jpg
+
+      - name: Upload preview sheet
+        if: inputs.mode == 'preview'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.project }}-preview
+          path: out/preview_sheet.jpg
+          retention-days: 7
+
+      - name: Render full MP4 + master to -15 LUFS
+        if: inputs.mode == 'full'
+        env:
+          HYPERFRAMES_BROWSER_PATH: ${{ steps.chrome.outputs.path }}
+        run: |
+          mkdir -p out
+          npx hyperframes render "${{ inputs.project }}" --no-browser-gpu \
+            -o out/raw.mp4 --fps "${{ inputs.fps }}" -q "${{ inputs.quality }}"
+          ffmpeg -hide_banner -loglevel error -y -i out/raw.mp4 \
+            -c:v copy -af "loudnorm=I=-15:TP=-1.5:LRA=9" -c:a aac -b:a 192k -ar 48000 \
+            "out/${{ inputs.project }}.mp4"
+          rm -f out/raw.mp4
+          ls -lh "out/${{ inputs.project }}.mp4"
+          ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 "out/${{ inputs.project }}.mp4"
+
+      - name: Upload final MP4
+        if: inputs.mode == 'full'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.project }}-mp4
+          path: out/${{ inputs.project }}.mp4
+          retention-days: 7
