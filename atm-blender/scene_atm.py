@@ -37,6 +37,9 @@ WORDS_PATH = SCRIPT_DIR / "words.json"
 WORDS = json.loads(WORDS_PATH.read_text())
 TOTAL_DUR = 59.83
 
+sys.path.insert(0, str(SCRIPT_DIR))
+import gen_textures  # noqa: E402
+
 
 def wt(idx: int) -> float:
     return round(WORDS[idx]["startMs"] / 1000.0, 3)
@@ -350,23 +353,138 @@ def make_emissive_mat(name: str, color_hex: str, strength=3.0, alpha=1.0):
 
 
 # ── Primitive builders (always cleanly beveled / smooth) ──────────────────────
-def add_box(name, size, loc, mat, col, rot=(0, 0, 0), bevel=0.014, seg=2, parent=None):
+def make_tex_mat(name: str, png_path: Path, tint_hex="#ffffff", alpha=1.0, use_backface=True):
+    """Workbench TEXTURE-mode crisp flat comic material using PIL-free generated PNGs."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = hex_rgba(tint_hex, alpha)
+    mat.use_backface_culling = use_backface
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    img = bpy.data.images.load(str(png_path), check_existing=True)
+    img.pack()
+    tex.image = img
+    tex.interpolation = "Closest" if "screen" in name.lower() or "bill" in name.lower() else "Linear"
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = hex_rgba(tint_hex, 1.0)
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    # Ensure Workbench picks this ImageTexture node as active!
+    for n in nt.nodes:
+        n.select = False
+    tex.select = True
+    nt.nodes.active = tex
+    return mat
+
+
+def make_ink_mat():
+    name = "LockopiaInkHull"
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (0.012, 0.014, 0.020, 1.0)
+    mat.use_backface_culling = True
+    mat.roughness = 1.0
+    mat.metallic = 0.0
+    return mat
+
+
+def add_ink_hull(obj, thickness=0.0085):
+    """Zero-cost pure-black inverted-hull silhouette outline (exact Lockopia look in Workbench!)."""
+    if obj.type != "MESH" or not obj.data:
+        return obj
+    ink_m = make_ink_mat()
+    if len(obj.data.materials) == 0:
+        return obj
+    obj.data.materials.append(ink_m)
+    mod = obj.modifiers.new("InkHull", "SOLIDIFY")
+    mod.thickness = -abs(thickness)
+    mod.offset = 1.0
+    mod.use_flip_normals = True
+    mod.use_rim = False
+    mod.material_offset = len(obj.data.materials) - 1
+    return obj
+
+
+def box_uv(obj, scale_x=1.0, scale_y=1.0):
+    """Fast deterministic planar/box UV projection so tiles, bricks & UI screens sit crisp."""
+    if obj.type != "MESH" or not obj.data:
+        return
+    mesh = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    uv_layer = bm.loops.layers.uv.verify()
+    sx, sy, sz = obj.dimensions
+    for face in bm.faces:
+        n = face.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for loop in face.loops:
+            v = loop.vert.co
+            if az >= ax and az >= ay:
+                u = (v.x * sx) * scale_x + 0.5
+                w = (v.y * sy) * scale_y + 0.5
+            elif ay >= ax:
+                u = (v.x * sx) * scale_x + 0.5
+                w = (v.z * sz) * scale_y + 0.5
+            else:
+                u = (v.y * sy) * scale_x + 0.5
+                w = (v.z * sz) * scale_y + 0.5
+            loop[uv_layer].uv = (u, w)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+
+
+def fit_front_uv(obj):
+    """Exact 0..1 UV fit across the front (-Y) face (ideal for ATM screen UI & $100 bills)."""
+    if obj.type != "MESH" or not obj.data:
+        return
+    mesh = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    uv_layer = bm.loops.layers.uv.verify()
+    xs = [v.co.x for v in bm.verts]
+    zs = [v.co.z for v in bm.verts]
+    x0, x1 = min(xs), max(xs)
+    z0, z1 = min(zs), max(zs)
+    dx = max(1e-5, x1 - x0)
+    dz = max(1e-5, z1 - z0)
+    for face in bm.faces:
+        for loop in face.loops:
+            v = loop.vert.co
+            loop[uv_layer].uv = ((v.x - x0) / dx, (v.z - z0) / dz)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+
+
+def add_box(name, size, loc, mat, col, rot=(0, 0, 0), bevel=0.014, seg=2, parent=None, ink=0.008, uv_scale=None, front_uv=False):
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, rotation=rot)
     o = bpy.context.active_object
     o.name = name
     o.scale = size
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if front_uv:
+        fit_front_uv(o)
+    elif uv_scale is not None:
+        box_uv(o, uv_scale[0], uv_scale[1])
     if bevel > 0.0:
         set_bevel(o, bevel, seg)
     set_smooth(o)
     o.data.materials.append(mat)
+    if ink > 0.0:
+        add_ink_hull(o, ink)
     link_obj(o, col)
     if parent:
         o.parent = parent
     return o
 
 
-def add_cyl(name, r, h, loc, mat, col, rot=(0, 0, 0), verts=20, bevel=0.0, parent=None):
+def add_cyl(name, r, h, loc, mat, col, rot=(0, 0, 0), verts=20, bevel=0.0, parent=None, ink=0.007):
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=h, location=loc, rotation=rot)
     o = bpy.context.active_object
     o.name = name
@@ -374,6 +492,8 @@ def add_cyl(name, r, h, loc, mat, col, rot=(0, 0, 0), verts=20, bevel=0.0, paren
         set_bevel(o, bevel, 2)
     set_smooth(o)
     o.data.materials.append(mat)
+    if ink > 0.0:
+        add_ink_hull(o, ink)
     link_obj(o, col)
     if parent:
         o.parent = parent
@@ -392,7 +512,7 @@ def add_cone(name, r1, r2, h, loc, mat, col, rot=(0, 0, 0), verts=20, parent=Non
     return o
 
 
-def add_sphere(name, r, loc, mat, col, scale=(1, 1, 1), segs=22, rings=14, parent=None):
+def add_sphere(name, r, loc, mat, col, scale=(1, 1, 1), segs=22, rings=14, parent=None, ink=0.007):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=segs, ring_count=rings, radius=r, location=loc)
     o = bpy.context.active_object
     o.name = name
@@ -400,6 +520,8 @@ def add_sphere(name, r, loc, mat, col, scale=(1, 1, 1), segs=22, rings=14, paren
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     set_smooth(o)
     o.data.materials.append(mat)
+    if ink > 0.0:
+        add_ink_hull(o, ink)
     link_obj(o, col)
     if parent:
         o.parent = parent
@@ -474,105 +596,96 @@ def add_text_3d(name, body, size, depth, loc, rot, mat, col, align="CENTER", par
     return o
 
 
-# ── Sculpted Stylized Character Builder (Lockopia-quality rounded toon rig) ────
+# ── Lockopia Tall Stylized Comic Human Builder (~7.2 heads tall, zero ball joints!) ──
 def build_character(name, col, shirt_mat, pants_mat, skin_mat, shoe_mat,
                     hat_kind="cap", hat_mat=None, hair_mat=None, vest_mat=None,
                     eye_mat=None, ink_mat=None, mouth_mat=None, loc=(0, 0, 0), rot_z=0.0):
     root = add_empty(f"{name}_root", loc=loc, col=col)
     root.rotation_euler = (0, 0, rot_z)
+    cuff_mat = make_toon_mat("AnkleCuff", "#e8eef5", roughness=0.72)
 
-    # Legs (rounded hip -> thigh -> knee -> calf -> sculpted sneaker)
     parts = {"root": root}
-    for side, sx in (("L", -0.105), ("R", 0.105)):
-        hip = add_empty(f"{name}_hip_{side}", loc=(sx, 0, 0.78), parent=root, col=col)
-        add_cyl(f"{name}_thigh_{side}", 0.072, 0.34, (0, 0, -0.17), pants_mat, col, verts=16, bevel=0.015, parent=hip)
-        knee = add_empty(f"{name}_knee_{side}", loc=(0, 0, -0.34), parent=hip, col=col)
-        add_sphere(f"{name}_kneecap_{side}", 0.068, (0, 0, 0), pants_mat, col, segs=14, rings=10, parent=knee)
-        add_cyl(f"{name}_shin_{side}", 0.062, 0.34, (0, 0, -0.17), pants_mat, col, verts=16, bevel=0.012, parent=knee)
-        # Sculpted rounded shoe facing -Y (front toward viewer in Three coords)
-        add_sphere(f"{name}_shoe_{side}", 0.076, (0, -0.052, -0.385), shoe_mat, col, scale=(0.95, 1.55, 0.62), parent=knee)
-        add_cyl(f"{name}_sole_{side}", 0.068, 0.025, (0, -0.048, -0.42), ink_mat, col, verts=16, parent=knee)
+    # Slender realistic comic legs (thigh -> knee -> tapered shin -> white cuff -> sneaker!)
+    for side, sx in (("L", -0.095), ("R", 0.095)):
+        hip = add_empty(f"{name}_hip_{side}", loc=(sx, 0, 0.88), parent=root, col=col)
+        add_cyl(f"{name}_thigh_{side}", 0.068, 0.41, (0, 0, -0.205), pants_mat, col, verts=16, parent=hip, ink=0.008)
+        knee = add_empty(f"{name}_knee_{side}", loc=(0, 0, -0.41), parent=hip, col=col)
+        add_cyl(f"{name}_shin_{side}", 0.058, 0.39, (0, 0, -0.195), pants_mat, col, verts=16, parent=knee, ink=0.008)
+        # Signature Lockopia crisp trouser cuff band!
+        add_cyl(f"{name}_cuff_{side}", 0.061, 0.036, (0, 0, -0.375), cuff_mat, col, verts=16, parent=knee, ink=0.005)
+        add_sphere(f"{name}_shoe_{side}", 0.068, (0, -0.055, -0.425), shoe_mat, col, scale=(0.95, 1.72, 0.54), parent=knee, ink=0.007)
         parts[f"hip_{side}"] = hip
         parts[f"knee_{side}"] = knee
 
-    # Pelvis & tapered smooth torso
-    hips = add_sphere(f"{name}_pelvis", 0.175, (0, 0, 0.80), pants_mat, col, scale=(1.12, 0.76, 0.62), parent=root)
-    torso_piv = add_empty(f"{name}_torso_piv", loc=(0, 0, 0.86), parent=root, col=col)
+    # Fitted belt + tapered torso (NO toy capsule waist!)
+    torso_piv = add_empty(f"{name}_torso_piv", loc=(0, 0, 0.91), parent=root, col=col)
     parts["torso"] = torso_piv
+    add_box(f"{name}_belt", (0.31, 0.21, 0.052), (0, 0, 0.015), ink_mat, col, bevel=0.015, seg=1, parent=torso_piv, ink=0.0)
+    add_box(f"{name}_chest", (0.34, 0.205, 0.48), (0, 0, 0.27), shirt_mat, col, bevel=0.048, seg=2, parent=torso_piv, ink=0.009)
+    add_torus(f"{name}_collar", 0.080, 0.018, (0, 0, 0.515), shirt_mat, col, maj_seg=18, min_seg=8, parent=torso_piv)
 
-    # Tapered rounded chest using cylinder + shoulder dome
-    add_cyl(f"{name}_chest", 0.185, 0.44, (0, 0, 0.25), shirt_mat, col, verts=20, bevel=0.04, parent=torso_piv)
-    add_sphere(f"{name}_shoulders", 0.215, (0, 0, 0.44), shirt_mat, col, scale=(1.12, 0.74, 0.62), parent=torso_piv)
-    add_torus(f"{name}_collar", 0.088, 0.019, (0, 0, 0.50), shirt_mat, col, maj_seg=20, min_seg=10, parent=torso_piv)
+    # Signature horizontal B&W burglar stripes wrapping cleanly around torso!
     if name == "Thief":
         stripe_w = make_toon_mat("StripeWhite", "#f1f4f9", roughness=0.72)
-        for sz in (0.10, 0.22, 0.34, 0.44):
-            add_cyl(f"{name}_stripe_{sz:.2f}", 0.193, 0.055, (0, 0, sz), stripe_w, col, verts=20, bevel=0.008, parent=torso_piv)
+        for sz in (0.10, 0.21, 0.32, 0.43):
+            add_box(f"{name}_stripe_{sz:.2f}", (0.352, 0.218, 0.054), (0, 0, sz), stripe_w, col, bevel=0.022, seg=1, parent=torso_piv, ink=0.004)
 
-    # Optional orange builder hi-vis safety vest with silver reflective stripes!
+    # Optional orange builder hi-vis safety vest with crisp silver reflective bands!
     if vest_mat is not None:
-        add_cyl(f"{name}_vest", 0.198, 0.40, (0, 0, 0.26), vest_mat, col, verts=20, bevel=0.02, parent=torso_piv)
-        refl_mat = make_toon_mat("VestReflect", "#e5edf5", roughness=0.25, spec=0.65, emit_hex="#e2ecf8", emit_strength=0.18)
-        for rz in (0.17, 0.27):
-            add_torus(f"{name}_refl_{rz:.2f}", 0.199, 0.012, (0, 0, rz), refl_mat, col, maj_seg=24, min_seg=8, parent=torso_piv)
+        add_box(f"{name}_vest", (0.362, 0.228, 0.43), (0, 0, 0.275), vest_mat, col, bevel=0.042, seg=2, parent=torso_piv, ink=0.009)
+        refl_mat = make_toon_mat("VestReflect", "#edf3fa", roughness=0.3)
+        for rz in (0.16, 0.27):
+            add_box(f"{name}_refl_{rz:.2f}", (0.370, 0.236, 0.032), (0, 0, rz), refl_mat, col, bevel=0.008, seg=1, parent=torso_piv, ink=0.003)
 
-    # Neck + sculpted rounded head
-    add_cyl(f"{name}_neck", 0.068, 0.11, (0, 0, 0.54), skin_mat, col, verts=16, parent=torso_piv)
+    # Sleek neck + refined oval comic head (front is -Y)
+    add_cyl(f"{name}_neck", 0.056, 0.11, (0, 0, 0.56), skin_mat, col, verts=16, parent=torso_piv, ink=0.006)
     head_piv = add_empty(f"{name}_head_piv", loc=(0, 0, 0.72), parent=torso_piv, col=col)
     parts["head"] = head_piv
 
-    # Smooth rounded oval head (slightly taller jaw)
-    add_sphere(f"{name}_head", 0.195, (0, 0, 0.01), skin_mat, col, scale=(0.94, 0.96, 1.07), segs=28, rings=18, parent=head_piv)
-    # Ears
-    for side, sx in (("L", -0.178), ("R", 0.178)):
-        add_sphere(f"{name}_ear_{side}", 0.044, (sx, 0.015, 0.0), skin_mat, col, scale=(0.55, 0.85, 1.15), parent=head_piv)
-    # Sculpted rounded nose (front is -Y)
-    add_sphere(f"{name}_nose", 0.032, (0, -0.188, -0.015), skin_mat, col, scale=(0.85, 1.15, 0.95), parent=head_piv)
+    add_sphere(f"{name}_head", 0.148, (0, 0, 0.01), skin_mat, col, scale=(0.90, 0.96, 1.12), segs=26, rings=16, parent=head_piv, ink=0.0085)
+    for side, sx in (("L", -0.132), ("R", 0.132)):
+        add_sphere(f"{name}_ear_{side}", 0.032, (sx, 0.01, 0.0), skin_mat, col, scale=(0.55, 0.85, 1.15), parent=head_piv, ink=0.005)
+    add_sphere(f"{name}_nose", 0.024, (0, -0.146, -0.012), skin_mat, col, scale=(0.82, 1.22, 0.95), parent=head_piv, ink=0.004)
 
-    # Expressive curved eyes (glint + iris!) facing -Y
-    white_mat = make_toon_mat("EyeWhite", "#f9fbff", roughness=0.22, spec=0.55)
-    for side, sx in (("L", -0.068), ("R", 0.068)):
-        add_sphere(f"{name}_eye_w_{side}", 0.033, (sx, -0.168, 0.035), white_mat, col, scale=(0.9, 0.55, 1.1), parent=head_piv)
-        p = add_sphere(f"{name}_pupil_{side}", 0.018, (sx, -0.186, 0.034), eye_mat, col, scale=(0.95, 0.55, 1.1), parent=head_piv)
+    white_mat = make_toon_mat("EyeWhite", "#fbfdff", roughness=0.3)
+    for side, sx in (("L", -0.050), ("R", 0.050)):
+        add_sphere(f"{name}_eye_w_{side}", 0.023, (sx, -0.132, 0.028), white_mat, col, scale=(0.95, 0.45, 0.85), parent=head_piv, ink=0.003)
+        p = add_sphere(f"{name}_pupil_{side}", 0.013, (sx, -0.144, 0.027), eye_mat, col, scale=(0.95, 0.45, 1.05), parent=head_piv, ink=0.0)
         parts[f"pupil_{side}"] = p
-        br = add_box(f"{name}_brow_{side}", (0.062, 0.02, 0.016), (sx, -0.178, 0.082), ink_mat, col, bevel=0.005, seg=1, parent=head_piv)
+        br = add_box(f"{name}_brow_{side}", (0.048, 0.014, 0.014), (sx, -0.138, 0.068), ink_mat, col, bevel=0.003, seg=1, parent=head_piv, ink=0.0)
         parts[f"brow_{side}"] = br
 
-    # Expressive mouth strip
-    mouth = add_box(f"{name}_mouth", (0.072, 0.018, 0.018), (0, -0.178, -0.075), mouth_mat, col, bevel=0.006, seg=1, parent=head_piv)
+    mouth = add_box(f"{name}_mouth", (0.052, 0.012, 0.012), (0, -0.138, -0.062), mouth_mat, col, bevel=0.004, seg=1, parent=head_piv, ink=0.0)
     parts["mouth"] = mouth
 
     # Hair / Cap / Hardhat / Beanie
     if hat_kind == "cap" and hat_mat is not None:
-        add_sphere(f"{name}_cap_dome", 0.206, (0, 0.01, 0.082), hat_mat, col, scale=(0.96, 1.0, 0.70), segs=24, rings=14, parent=head_piv)
-        # Thicker sculpted curved baseball visor!
-        bill = add_cyl(f"{name}_cap_bill", 0.148, 0.036, (0, -0.145, 0.068), hat_mat, col, rot=(0.18, 0, 0), verts=22, bevel=0.012, parent=head_piv)
-        bill.scale = (1.02, 1.08, 1.0)
-        add_sphere(f"{name}_cap_btn", 0.024, (0, 0.01, 0.22), hat_mat, col, parent=head_piv)
+        add_sphere(f"{name}_cap_dome", 0.158, (0, 0.01, 0.072), hat_mat, col, scale=(0.94, 1.0, 0.72), segs=22, rings=12, parent=head_piv, ink=0.0075)
+        bill = add_cyl(f"{name}_cap_bill", 0.118, 0.028, (0, -0.118, 0.052), hat_mat, col, rot=(0.16, 0, 0), verts=20, bevel=0.008, parent=head_piv, ink=0.005)
+        bill.scale = (1.02, 1.06, 1.0)
+        add_sphere(f"{name}_cap_btn", 0.018, (0, 0.01, 0.180), hat_mat, col, parent=head_piv, ink=0.003)
         if hair_mat is not None:
-            add_sphere(f"{name}_hair_back", 0.18, (0, 0.07, -0.01), hair_mat, col, scale=(0.98, 0.72, 0.65), parent=head_piv)
+            add_sphere(f"{name}_hair_back", 0.138, (0, 0.058, -0.01), hair_mat, col, scale=(0.96, 0.70, 0.62), parent=head_piv, ink=0.005)
     elif hat_kind == "beanie" and hat_mat is not None:
-        add_sphere(f"{name}_beanie", 0.208, (0, 0.01, 0.095), hat_mat, col, scale=(0.96, 0.99, 0.78), segs=24, rings=14, parent=head_piv)
-        add_torus(f"{name}_beanie_cuff", 0.188, 0.036, (0, 0.008, 0.07), hat_mat, col, maj_seg=24, min_seg=10, parent=head_piv)
+        add_sphere(f"{name}_beanie", 0.160, (0, 0.01, 0.082), hat_mat, col, scale=(0.94, 0.98, 0.78), segs=22, rings=12, parent=head_piv, ink=0.0075)
+        add_torus(f"{name}_beanie_cuff", 0.144, 0.028, (0, 0.008, 0.055), hat_mat, col, maj_seg=22, min_seg=10, parent=head_piv)
     elif hat_kind == "hardhat" and hat_mat is not None:
-        add_sphere(f"{name}_hhat", 0.222, (0, 0.005, 0.092), hat_mat, col, scale=(0.98, 1.02, 0.74), segs=24, rings=14, parent=head_piv)
-        brim = add_torus(f"{name}_hhat_brim", 0.208, 0.026, (0, -0.02, 0.062), hat_mat, col, maj_seg=24, min_seg=10, parent=head_piv)
+        add_sphere(f"{name}_hhat", 0.172, (0, 0.005, 0.082), hat_mat, col, scale=(0.96, 1.02, 0.74), segs=22, rings=12, parent=head_piv, ink=0.008)
+        brim = add_torus(f"{name}_hhat_brim", 0.162, 0.020, (0, -0.015, 0.052), hat_mat, col, maj_seg=22, min_seg=8, parent=head_piv)
         brim.scale = (1.0, 1.12, 0.55)
-        add_box(f"{name}_hhat_ridge", (0.042, 0.24, 0.04), (0, 0.0, 0.23), hat_mat, col, bevel=0.012, parent=head_piv)
+        add_box(f"{name}_hhat_ridge", (0.032, 0.19, 0.032), (0, 0.0, 0.195), hat_mat, col, bevel=0.008, parent=head_piv, ink=0.004)
     elif hair_mat is not None:
-        add_sphere(f"{name}_hair", 0.204, (0, 0.02, 0.07), hair_mat, col, scale=(0.97, 1.0, 0.72), parent=head_piv)
+        add_sphere(f"{name}_hair", 0.158, (0, 0.018, 0.062), hair_mat, col, scale=(0.95, 1.0, 0.72), parent=head_piv, ink=0.0075)
 
-    # Articulated arms (shoulder -> upper arm -> elbow -> forearm -> sculpted hand + thumb)
-    for side, sx in (("L", -0.25), ("R", 0.25)):
-        sh = add_empty(f"{name}_sh_{side}", loc=(sx, 0, 0.44), parent=torso_piv, col=col)
-        add_sphere(f"{name}_deltoid_{side}", 0.068, (0, 0, 0), shirt_mat, col, parent=sh)
-        add_cyl(f"{name}_uarm_{side}", 0.056, 0.26, (0, 0, -0.13), shirt_mat, col, verts=16, bevel=0.012, parent=sh)
-        el = add_empty(f"{name}_el_{side}", loc=(0, 0, -0.26), parent=sh, col=col)
-        add_sphere(f"{name}_elbow_{side}", 0.052, (0, 0, 0), skin_mat, col, parent=el)
-        add_cyl(f"{name}_farm_{side}", 0.048, 0.24, (0, 0, -0.12), skin_mat, col, verts=16, bevel=0.01, parent=el)
-        hand = add_empty(f"{name}_hand_{side}", loc=(0, 0, -0.25), parent=el, col=col)
-        add_sphere(f"{name}_palm_{side}", 0.054, (0, 0, 0), skin_mat, col, scale=(0.88, 0.75, 1.05), parent=hand)
-        add_sphere(f"{name}_thumb_{side}", 0.024, (-0.038 if side == "R" else 0.038, -0.028, 0.012), skin_mat, col, scale=(0.8, 1.2, 0.8), parent=hand)
+    # Seamless overhanging shirt sleeves -> tapered forearm -> neat hand (ZERO ball shoulder/elbow spheres!)
+    for side, sx in (("L", -0.215), ("R", 0.215)):
+        sh = add_empty(f"{name}_sh_{side}", loc=(sx, 0, 0.45), parent=torso_piv, col=col)
+        add_cyl(f"{name}_uarm_{side}", 0.058, 0.27, (0, 0, -0.12), shirt_mat, col, verts=16, bevel=0.012, parent=sh, ink=0.007)
+        el = add_empty(f"{name}_el_{side}", loc=(0, 0, -0.25), parent=sh, col=col)
+        add_cyl(f"{name}_farm_{side}", 0.044, 0.26, (0, 0, -0.12), skin_mat, col, verts=16, bevel=0.008, parent=el, ink=0.0065)
+        hand = add_empty(f"{name}_hand_{side}", loc=(0, 0, -0.26), parent=el, col=col)
+        add_sphere(f"{name}_palm_{side}", 0.048, (0, 0, 0), skin_mat, col, scale=(0.86, 0.72, 1.12), parent=hand, ink=0.0055)
+        add_sphere(f"{name}_thumb_{side}", 0.020, (-0.032 if side == "R" else 0.032, -0.022, 0.010), skin_mat, col, scale=(0.8, 1.2, 0.8), parent=hand, ink=0.003)
         parts[f"sh_{side}"] = sh
         parts[f"el_{side}"] = el
         parts[f"hand_{side}"] = hand
@@ -591,30 +704,33 @@ def build_scene(args):
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
 
-    # ── Fast Crisp Lockopia Engine: BLENDER_WORKBENCH (Studio + Soft Shadows + Cavity Creases + Outlines!) ──
-    # Benchmarked: EEVEE Next = 46-114s/frame on CPU llvmpipe vs Workbench = ~0.35s/frame (130x faster!)
+    # ── EXACT Lockopia Ligne-Claire Engine (Flat Graphic Cel + Pure-Black Inverted-Hull Ink + Sobel Creases!) ──
+    # Benchmarked from Popular Video References (1080x1920):
+    #   - Zero glossy clay/specular highlights (show_specular_highlight = False)
+    #   - Crisp bright flat pastel colors w/ real illustrated PNG textures (color_type = TEXTURE)
+    #   - Razor-sharp pure black ~2px comic ink lines (Solidify Inverted-Hull + Backface Culling + gentle Sobel)
+    #   - Crisp hard-edged cool cast shadows (shadow_intensity = 0.28)
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.render.use_freestyle = False
     scene.render.film_transparent = False
     scene.display.render_aa = "8"
     sh = scene.display.shading
     sh.light = "STUDIO"
-    sh.studio_light = "outdoor.sl"
-    sh.color_type = "MATERIAL"
+    sh.studio_light = "basic.sl"
+    sh.color_type = "TEXTURE"
     sh.background_type = "WORLD"
     sh.show_shadows = True
-    sh.shadow_intensity = 0.36
-    sh.show_cavity = True
-    sh.cavity_type = "BOTH"
-    sh.cavity_ridge_factor = 1.85
-    sh.cavity_valley_factor = 1.85
-    sh.curvature_ridge_factor = 1.50
-    sh.curvature_valley_factor = 1.50
+    sh.shadow_intensity = 0.28
+    sh.show_cavity = False
+    sh.show_backface_culling = True
     sh.show_object_outline = True
-    sh.object_outline_color = (0.02, 0.025, 0.038)
-    sh.show_specular_highlight = True
+    sh.object_outline_color = (0.015, 0.018, 0.024)
+    sh.show_specular_highlight = False
     sh.use_dof = False
     scene.display.light_direction = (0.52, -0.58, 0.64)
+
+    # Generate crisp Lockopia flat-graphic PNG textures!
+    tex_paths = gen_textures.generate_all(SCRIPT_DIR / "textures")
 
     # Collections
     col_world = make_col("World")
@@ -623,30 +739,47 @@ def build_scene(args):
     col_sub = make_col("Subsurface")
     col_vfx = make_col("VFX")
 
-    # Tier 6: Compositor Time-of-Day Color Grade + Subtle Bloom/Glare!
+    # Tier 6: Compositor Time-of-Day Flat Grade + Razor-Sharp Crease Ink Pass!
     scene.use_nodes = True
     cnt = scene.node_tree
     cnt.nodes.clear()
     rl = cnt.nodes.new("CompositorNodeRLayers")
-    rl.location = (-520, 0)
+    rl.location = (-720, 0)
     cb = cnt.nodes.new("CompositorNodeColorBalance")
-    cb.location = (-220, 0)
+    cb.location = (-440, 0)
     cb.correction_method = "LIFT_GAMMA_GAIN"
     cb.lift = (1.0, 1.0, 1.0)
     cb.gamma = (1.0, 1.0, 1.0)
     cb.gain = (1.0, 1.0, 1.0)
-    glare = cnt.nodes.new("CompositorNodeGlare")
-    glare.location = (80, 0)
-    glare.glare_type = "FOG_GLOW"
-    glare.quality = "MEDIUM"
-    glare.threshold = 0.92
-    glare.size = 6
-    glare.mix = -0.78
+
+    # Crisp interior comic crease ink lines (detects corners, tile seams, bricks, collars, rivets!)
+    sob = cnt.nodes.new("CompositorNodeFilter")
+    sob.location = (-160, -240)
+    sob.filter_type = "SOBEL"
+    bw = cnt.nodes.new("CompositorNodeRGBToBW")
+    bw.location = (20, -240)
+    mr = cnt.nodes.new("CompositorNodeMapRange")
+    mr.location = (200, -240)
+    mr.use_clamp = True
+    mr.inputs["From Min"].default_value = 0.24
+    mr.inputs["From Max"].default_value = 0.56
+    mr.inputs["To Min"].default_value = 0.0
+    mr.inputs["To Max"].default_value = 0.85
+
+    ink_mix = cnt.nodes.new("CompositorNodeMixRGB")
+    ink_mix.location = (430, 0)
+    ink_mix.blend_type = "MIX"
+    ink_mix.inputs[2].default_value = (0.015, 0.018, 0.025, 1.0)
+
     comp = cnt.nodes.new("CompositorNodeComposite")
-    comp.location = (360, 0)
+    comp.location = (690, 0)
     cnt.links.new(rl.outputs["Image"], cb.inputs["Image"])
-    cnt.links.new(cb.outputs["Image"], glare.inputs["Image"])
-    cnt.links.new(glare.outputs["Image"], comp.inputs["Image"])
+    cnt.links.new(cb.outputs["Image"], sob.inputs["Image"])
+    cnt.links.new(sob.outputs["Image"], bw.inputs["Image"])
+    cnt.links.new(bw.outputs["Val"], mr.inputs["Value"])
+    cnt.links.new(mr.outputs["Value"], ink_mix.inputs["Fac"])
+    cnt.links.new(cb.outputs["Image"], ink_mix.inputs[1])
+    cnt.links.new(ink_mix.outputs["Image"], comp.inputs["Image"])
 
     # ── World Sky (animated smoothly over emotional lighting arc!) ──
     world = bpy.data.worlds.new("SkyWorld")
@@ -693,28 +826,33 @@ def build_scene(args):
     # ── Palette (Tier 2: Procedural PBR-Cel Hybrid Materials) ──
     M = {
         "ink": make_toon_mat("Ink", "#0d0f14", roughness=0.9, spec=0.05),
-        "stone": make_toon_mat("Stone", "#ebe4d8", roughness=0.78, bump_scale=24, bump_strength=0.06),
-        "stone_dark": make_toon_mat("StoneDark", "#c9bfb0", roughness=0.82, bump_scale=18, bump_strength=0.07),
-        "navy": make_toon_mat("BankNavy", "#1b365d", roughness=0.48, spec=0.35),
-        "gold": make_toon_mat("Gold", "#f5be3b", roughness=0.28, metallic=0.85, spec=0.75),
-        "glass": make_toon_mat("Glass", "#8fd3fa", roughness=0.12, spec=0.9, alpha=0.34),
-        "glass_relock": make_toon_mat("GlassRelock", "#92e8ff", roughness=0.08, spec=0.95, alpha=0.68, emit_hex="#6be2ff", emit_strength=0.28),
-        "asphalt": make_toon_mat("Asphalt", "#343b47", roughness=0.88, bump_scale=35, bump_strength=0.11),
-        "sidewalk": make_toon_mat("Sidewalk", "#cfd4dc", roughness=0.84, bump_scale=22, bump_strength=0.07),
-        "line_w": make_toon_mat("LineWhite", "#f1f5f9", roughness=0.75),
-        "line_y": make_toon_mat("LineYellow", "#facc15", roughness=0.72),
-        "concrete": make_toon_mat("Concrete", "#8f96a3", roughness=0.88, bump_scale=42, bump_strength=0.14),
-        "earth": make_toon_mat("Earth", "#6d5239", roughness=0.95, bump_scale=30, bump_strength=0.18),
-        "steel": make_toon_mat("Steel", "#687382", roughness=0.34, metallic=0.78, spec=0.65),
-        "steel_dk": make_toon_mat("SteelDk", "#2d3540", roughness=0.42, metallic=0.68, spec=0.55),
-        "chrome": make_toon_mat("Chrome", "#d9e1eb", roughness=0.18, metallic=0.95, spec=0.95),
-        "brass": make_toon_mat("Brass", "#d9a543", roughness=0.28, metallic=0.85, spec=0.8),
-        "atm_body": make_toon_mat("AtmBody", "#234e80", roughness=0.38, spec=0.45),
-        "atm_front": make_toon_mat("AtmFront", "#e2e7ef", roughness=0.42, spec=0.35),
-        "atm_screen": make_toon_mat("AtmScreen", "#25c2f0", roughness=0.18, emit_hex="#27ccf7", emit_strength=1.55),
-        "atm_red": make_toon_mat("AtmRed", "#ef4444", roughness=0.38, spec=0.4),
-        "atm_green": make_toon_mat("AtmGreen", "#22c55e", roughness=0.36, spec=0.4),
-        "bill": make_toon_mat("BillGreen", "#3db85d", roughness=0.68, bump_scale=16, bump_strength=0.05),
+        "stone": make_tex_mat("Stone", tex_paths["bank_stone"], "#efe6d5"),
+        "brick": make_tex_mat("Brick", tex_paths["brick_wall"], "#e27f4b"),
+        "stone_dark": make_toon_mat("StoneDark", "#d4cbb8", roughness=0.9),
+        "navy": make_toon_mat("BankNavy", "#1b365d", roughness=0.9),
+        "gold": make_toon_mat("Gold", "#f5c542", roughness=0.9),
+        "glass": make_toon_mat("Glass", "#a5d8f3", roughness=0.9, alpha=0.30),
+        "glass_relock": make_toon_mat("GlassRelock", "#92e8ff", roughness=0.9, alpha=0.58),
+        "asphalt": make_tex_mat("Asphalt", tex_paths["asphalt_road"], "#4b5059"),
+        "sidewalk": make_tex_mat("Sidewalk", tex_paths["sidewalk_tile"], "#dad6cc"),
+        "wood_floor": make_tex_mat("WoodFloor", tex_paths["wood_floor"], "#c48f5a"),
+        "line_w": make_toon_mat("LineWhite", "#f6f8fb", roughness=0.9),
+        "line_y": make_toon_mat("LineYellow", "#f7cc2f", roughness=0.9),
+        "concrete": make_tex_mat("Concrete", tex_paths["concrete_slab"], "#b4b8bf"),
+        "earth": make_tex_mat("Earth", tex_paths["earth_strata"], "#8f6239"),
+        "hazard": make_tex_mat("Hazard", tex_paths["hazard"], "#f2c22e"),
+        "steel": make_tex_mat("Steel", tex_paths["steel_rivets"], "#6c7a8c"),
+        "steel_dk": make_toon_mat("SteelDk", "#3d4652", roughness=0.9),
+        "chrome": make_toon_mat("Chrome", "#dbe3ee", roughness=0.9),
+        "brass": make_toon_mat("Brass", "#e6b43c", roughness=0.9),
+        "atm_body": make_toon_mat("AtmBody", "#275890", roughness=0.9),
+        "atm_front": make_toon_mat("AtmFront", "#e8ecf2", roughness=0.9),
+        "atm_screen": make_tex_mat("AtmScreen", tex_paths["atm_screen"], "#32c9f7"),
+        "atm_red": make_toon_mat("AtmRed", "#e53e3e", roughness=0.9),
+        "atm_green": make_toon_mat("AtmGreen", "#2bc466", roughness=0.9),
+        "bill": make_tex_mat("BillGreen", tex_paths["dollar_bill"], "#62c474"),
+        "floor_glow_r": make_toon_mat("FloorGlowR", "#ff6b7a", roughness=0.9, alpha=0.45),
+        "floor_glow_c": make_toon_mat("FloorGlowC", "#4ce6ff", roughness=0.9, alpha=0.42),
         "truck": make_toon_mat("TruckRed", "#cf3438", roughness=0.34, metallic=0.18, spec=0.62),
         "truck_bg": make_toon_mat("BgCarBlue", "#3a78b8", roughness=0.36, spec=0.55),
         "tire": make_toon_mat("Tire", "#22262e", roughness=0.88),
@@ -757,36 +895,36 @@ def build_scene(args):
     }
 
     # ── Ground, Sidewalk, Crosswalk & Bank Corner Building ──
-    road_obj = add_box("Road", (36.0, 26.0, 0.2), tv((0, -0.11, 10.5)), M["asphalt"], col_world, bevel=0.0)
+    road_obj = add_box("Road", (36.0, 26.0, 0.2), tv((0, -0.11, 10.5)), M["asphalt"], col_world, bevel=0.0, ink=0.0, uv_scale=(0.35, 0.35))
     # Crosswalk stripes
     for i in range(6):
-        add_box(f"XWalk_{i}", (0.85, 2.35, 0.02), tv((-4.0 + i * 1.6, 0.01, 4.15)), M["line_w"], col_world, bevel=0.005)
+        add_box(f"XWalk_{i}", (0.85, 2.35, 0.02), tv((-4.0 + i * 1.6, 0.01, 4.15)), M["line_w"], col_world, bevel=0.005, ink=0.0)
     # Dashed yellow center line
     for i in range(5):
-        add_box(f"YLine_{i}", (1.9, 0.22, 0.02), tv((-7.5 + i * 3.8, 0.012, 7.3)), M["line_y"], col_world, bevel=0.004)
+        add_box(f"YLine_{i}", (1.9, 0.22, 0.02), tv((-7.5 + i * 3.8, 0.012, 7.3)), M["line_y"], col_world, bevel=0.004, ink=0.0)
 
-    # Sidewalk slabs (with beveled curb seam around ATM so subsurface cutaway opens cleanly!)
+    # Tiled Sidewalk slabs (exact Lockopia crisp grid + corner dots!)
     sidewalk_parts = [
         ("SW_Left", (8.0, 5.2, 0.18), (-4.75, -0.09, -0.6)),
         ("SW_Right", (8.0, 5.2, 0.18), (4.75, -0.09, -0.6)),
         ("SW_Back", (1.6, 3.2, 0.18), (0.0, -0.09, -1.75)),
     ]
     for nm, sz, p in sidewalk_parts:
-        add_box(nm, sz, tv(p), M["sidewalk"], col_world, bevel=0.02)
-    sw_front = add_box("SW_Front", (1.6, 2.15, 0.18), tv((0.0, -0.09, 1.05)), M["sidewalk"], col_world, bevel=0.02)
+        add_box(nm, sz, tv(p), M["sidewalk"], col_world, bevel=0.02, ink=0.006, uv_scale=(0.45, 0.45))
+    sw_front = add_box("SW_Front", (1.6, 2.15, 0.18), tv((0.0, -0.09, 1.05)), M["sidewalk"], col_world, bevel=0.02, ink=0.006, uv_scale=(0.45, 0.45))
 
-    # Bank Building (with recessed glass lobby + cornice + extruded 3D "BANK" sign)
-    add_box("BankBack", (9.2, 3.2, 6.2), tv((0.0, 3.1, -3.55)), M["stone"], col_world, bevel=0.04)
-    add_box("BankLeftWall", (2.6, 2.4, 6.2), tv((-3.3, 3.1, -1.95)), M["stone"], col_world, bevel=0.04)
-    add_box("BankRightWall", (2.6, 2.4, 6.2), tv((3.3, 3.1, -1.95)), M["stone"], col_world, bevel=0.04)
-    add_box("BankHeader", (9.6, 3.4, 2.3), tv((0.0, 5.15, -2.05)), M["stone"], col_world, bevel=0.04)
+    # Bank Building (Cream Ashlar Stone + Terracotta Brick accents + Wood Lobby Floor + extruded 3D "BANK" sign!)
+    add_box("BankBack", (9.2, 3.2, 6.2), tv((0.0, 3.1, -3.55)), M["stone"], col_world, bevel=0.04, uv_scale=(0.42, 0.42))
+    add_box("BankLeftWall", (2.6, 2.4, 6.2), tv((-3.3, 3.1, -1.95)), M["brick"], col_world, bevel=0.04, uv_scale=(0.55, 0.55))
+    add_box("BankRightWall", (2.6, 2.4, 6.2), tv((3.3, 3.1, -1.95)), M["brick"], col_world, bevel=0.04, uv_scale=(0.55, 0.55))
+    add_box("BankHeader", (9.6, 3.4, 2.3), tv((0.0, 5.15, -2.05)), M["stone"], col_world, bevel=0.04, uv_scale=(0.42, 0.42))
     add_box("BankCornice", (10.1, 3.85, 0.42), tv((0.0, 6.45, -2.05)), M["stone_dark"], col_world, bevel=0.04)
     add_box("BankPlinth", (9.5, 0.65, 0.72), tv((0.0, 0.36, -0.82)), M["stone_dark"], col_world, bevel=0.02)
-    # Recessed lobby floor & teller counter behind ATM/doors
-    add_box("LobbyFloor", (4.8, 2.5, 0.18), tv((0.0, 0.08, -2.1)), M["stone_dark"], col_world, bevel=0.0)
+    # Recessed lobby warm wood plank floor & teller counter behind ATM/doors
+    add_box("LobbyFloor", (4.8, 2.5, 0.18), tv((0.0, 0.08, -2.1)), M["wood_floor"], col_world, bevel=0.0, ink=0.0, uv_scale=(0.55, 0.55))
     add_box("LobbyCounter", (3.1, 0.6, 1.05), tv((0.0, 0.6, -2.7)), M["navy"], col_world, bevel=0.03)
-    # Glass bank facade & brass double-door handles
-    add_box("LobbyGlass", (4.2, 0.08, 3.4), tv((0.0, 1.9, -1.2)), M["glass"], col_world, bevel=0.0)
+    # Glass bank facade & mullions (skip ink hull on clear glass!)
+    add_box("LobbyGlass", (4.2, 0.08, 3.4), tv((0.0, 1.9, -1.2)), M["glass"], col_world, bevel=0.0, ink=0.0)
     for mx in (-2.05, 0.0, 2.05):
         add_box(f"Mullion_{mx}", (0.14, 0.18, 3.5), tv((mx, 1.9, -1.18)), M["navy"], col_world, bevel=0.01)
     # Side windows with frames
@@ -845,10 +983,12 @@ def build_scene(args):
         for wz in (-0.65, 0.65):
             add_cyl(f"BgWheel_{wx}_{wz}", 0.28, 0.18, tv((wx, 0.28, wz)), M["tire"], col_world, rot=(math.radians(90), 0, 0), parent=bgcar)
 
-    # ── Subsurface Cutaway (reinforced concrete + steel rebar + 4 heavy anchor bolts!) ──
-    add_box("SubEarthL", (3.6, 2.2, 1.8), tv((-2.55, -1.02, -0.35)), M["earth"], col_sub, bevel=0.02)
-    add_box("SubEarthR", (3.6, 2.2, 1.8), tv((2.55, -1.02, -0.35)), M["earth"], col_sub, bevel=0.02)
-    sub_slab = add_box("SubSlab", (1.62, 1.25, 1.15), tv((0.0, -0.68, -0.05)), M["concrete"], col_sub, bevel=0.02)
+    # ── Subsurface Cutaway (layered earth strata + hazard lip + concrete + rebar + 4 gold hex bolts!) ──
+    add_box("SubEarthL", (3.6, 2.2, 1.8), tv((-2.55, -1.02, -0.35)), M["earth"], col_sub, bevel=0.02, uv_scale=(0.5, 0.55))
+    add_box("SubEarthR", (3.6, 2.2, 1.8), tv((2.55, -1.02, -0.35)), M["earth"], col_sub, bevel=0.02, uv_scale=(0.5, 0.55))
+    sub_slab = add_box("SubSlab", (1.62, 1.25, 1.15), tv((0.0, -0.68, -0.05)), M["concrete"], col_sub, bevel=0.02, uv_scale=(0.75, 0.75))
+    # Yellow/black hazard stripe lip around cutaway pit (exact Lockopia White House detail!)
+    add_box("HazardLip", (1.66, 0.14, 0.10), tv((0.0, -0.04, 0.56)), M["hazard"], col_sub, bevel=0.01, uv_scale=(1.2, 1.2))
     # Bright crisp front rebar grid (placed cleanly OUTSIDE concrete face at z=+0.60 so visible!)
     for rx in (-0.54, -0.27, 0.0, 0.27, 0.54):
         add_cyl(f"RebarV_{rx}", 0.024, 1.04, tv((rx, -0.68, 0.60)), M["atm_red"], col_sub, verts=10)
@@ -864,8 +1004,8 @@ def build_scene(args):
 
     # ── ATM Machine (Detachable plastic front armor + Steel Safe + Internal Vault Cutaway!) ──
     atm_root = add_empty("ATM_root", loc=tv((0.0, 0.0, -0.05)), col=col_atm)
-    # Inner steel-and-concrete safe body (ALWAYS visible behind fake plastic shell!)
-    add_box("SafeOuter", (0.98, 0.78, 1.38), tv((0.0, 0.69, -0.04)), M["steel_dk"], col_atm, bevel=0.028, parent=atm_root)
+    # Inner riveted steel-and-concrete safe body (exact Lockopia steel rivet panels!)
+    add_box("SafeOuter", (0.98, 0.78, 1.38), tv((0.0, 0.69, -0.04)), M["steel"], col_atm, bevel=0.028, parent=atm_root, uv_scale=(1.1, 0.9))
     add_box("SafeTopHead", (1.02, 0.82, 0.56), tv((0.0, 1.66, -0.04)), M["atm_body"], col_atm, bevel=0.032, parent=atm_root)
     # Safe vault door (swings open smoothly to reveal cash cassettes & ink packs!)
     safe_door_piv = add_empty("SafeDoorPiv", loc=tv((-0.44, 0.68, 0.34)), parent=atm_root, col=col_atm)
@@ -881,9 +1021,9 @@ def build_scene(args):
     add_box("ShellPanel", (1.06, 0.12, 1.92), tv((0.0, 0.96, 0.0)), M["atm_front"], col_atm, bevel=0.032, parent=front_shell)
     add_box("ShellTrim", (1.10, 0.10, 0.24), tv((0.0, 1.88, 0.045)), M["atm_body"], col_atm, bevel=0.022, parent=front_shell)
     add_text_3d("AtmHeaderTxt", "ATM", 0.15, 0.015, tv((0.0, 1.88, 0.105)), (math.radians(90), 0, 0), M["line_w"], col_atm, parent=front_shell)
-    # Glowing ATM screen + recessed frame
-    add_box("ScreenBezel", (0.58, 0.06, 0.44), tv((-0.09, 1.44, 0.05)), M["ink"], col_atm, bevel=0.018, parent=front_shell)
-    add_box("ScreenGlow", (0.50, 0.02, 0.36), tv((-0.09, 1.44, 0.075)), M["atm_screen"], col_vfx, bevel=0.0, parent=front_shell)
+    # Glowing illustrated ATM screen ($400 BANK ATM UI!) + recessed frame
+    add_box("ScreenBezel", (0.58, 0.06, 0.44), tv((-0.09, 1.44, 0.05)), M["ink"], col_atm, bevel=0.018, parent=front_shell, ink=0.0)
+    add_box("ScreenGlow", (0.50, 0.02, 0.36), tv((-0.09, 1.44, 0.075)), M["atm_screen"], col_vfx, bevel=0.0, parent=front_shell, ink=0.0, front_uv=True)
     # Keypad buttons
     add_box("KeypadBase", (0.42, 0.05, 0.26), tv((-0.09, 1.06, 0.06)), M["steel_dk"], col_atm, bevel=0.012, parent=front_shell)
     for r in range(3):
@@ -908,14 +1048,14 @@ def build_scene(args):
     add_box("RelockBot", (0.90, 0.24, 0.07), (0, 0.02, -0.36), M["steel"], col_atm, bevel=0.012, parent=relock_root)
     add_box("RelockSideL", (0.07, 0.24, 0.72), (-0.42, 0.02, 0), M["steel"], col_atm, bevel=0.012, parent=relock_root)
     add_box("RelockSideR", (0.07, 0.24, 0.72), (0.42, 0.02, 0), M["steel"], col_atm, bevel=0.012, parent=relock_root)
-    glass_plate = add_box("GlassPlate", (0.68, 0.028, 0.44), (0, -0.10, 0), M["glass_relock"], col_vfx, bevel=0.006, parent=relock_root)
+    glass_plate = add_box("GlassPlate", (0.68, 0.028, 0.44), (0, -0.10, 0), M["glass_relock"], col_vfx, bevel=0.006, parent=relock_root, ink=0.0)
     # 12 flying 3D glass shards
     rng = random.Random(42)
     shards = []
     for i in range(12):
         sx = (i % 4 - 1.5) * 0.15
         sz = (i // 4 - 1.0) * 0.12
-        sh = add_box(f"Shard_{i}", (0.12, 0.02, 0.10), (sx, -0.11, sz), M["glass_relock"], col_vfx, bevel=0.0, parent=relock_root)
+        sh = add_box(f"Shard_{i}", (0.12, 0.02, 0.10), (sx, -0.11, sz), M["glass_relock"], col_vfx, bevel=0.0, parent=relock_root, ink=0.0)
         shards.append((sh, Vector((sx, -0.11, sz)), Vector((rng.uniform(-0.7, 0.7), rng.uniform(-0.9, -0.2), rng.uniform(-0.4, 0.6))), Vector((rng.uniform(2, 6), rng.uniform(2, 6), rng.uniform(2, 6)))))
     # 4 helical brass coil springs + machined steel lock pins shooting straight down into sockets!
     pins = []
@@ -935,13 +1075,16 @@ def build_scene(args):
     shock_needle = add_box("ShockNeedle", (0.02, 0.025, 0.12), (0, -0.06, 0.04), M["alarm_red"], col_vfx, bevel=0.003, parent=shock_root)
     shock_led = add_sphere("ShockLED", 0.042, (0.12, -0.06, 0.12), M["alarm_red"], col_vfx, parent=shock_root)
 
-    # ── Open Vault Cash Cassette + Green Bill Stacks + Exploding Ink Packs! ──
+    # ── Open Vault Cash Cassette + Illustrated $100 Bill Stacks + Exploding Ink Packs! ──
     cash_root = add_empty("CashRoot", loc=tv((0.0, 0.72, 0.36)), col=col_atm)
     add_box("CashTrayBack", (0.76, 0.24, 0.48), tv((0.0, 0.06, -0.02)), M["steel_dk"], col_atm, bevel=0.015, parent=cash_root)
     for ci, cz in enumerate((-0.05, 0.14)):
         for bi in range(4):
-            add_box(f"Bills_{ci}_{bi}", (0.14, 0.22, 0.085), tv((-0.24 + bi * 0.16, -0.08 + ci * 0.22, 0.10)), M["bill"], col_atm, bevel=0.006, parent=cash_root)
-            add_box(f"Band_{ci}_{bi}", (0.045, 0.225, 0.09), tv((-0.24 + bi * 0.16, -0.08 + ci * 0.22, 0.10)), M["line_w"], col_atm, bevel=0.002, parent=cash_root)
+            add_box(f"Bills_{ci}_{bi}", (0.14, 0.22, 0.085), tv((-0.24 + bi * 0.16, -0.08 + ci * 0.22, 0.10)), M["bill"], col_atm, bevel=0.006, parent=cash_root, ink=0.004, front_uv=True)
+            add_box(f"Band_{ci}_{bi}", (0.042, 0.226, 0.090), tv((-0.24 + bi * 0.16, -0.08 + ci * 0.22, 0.10)), M["line_w"], col_atm, bevel=0.002, parent=cash_root, ink=0.0)
+    # Signature Lockopia flat pastel floor glow circles under ATM during alarm / RF beats!
+    floor_glow_r = add_cyl("FloorGlowR", 1.35, 0.015, tv((0.0, 0.02, 0.35)), M["floor_glow_r"], col_vfx, verts=32, ink=0.0)
+    floor_glow_c = add_cyl("FloorGlowC", 1.15, 0.015, tv((0.0, 0.025, 0.35)), M["floor_glow_c"], col_vfx, verts=32, ink=0.0)
     ink_droplets = []
     for i in range(28):
         r = rng.uniform(0.032, 0.068)
@@ -1072,54 +1215,54 @@ def build_scene(args):
         ctgt = lerp_v(shot[3], shot[5], st)
         aim_camera(tv(cpos), tv(ctgt), shot[6])
 
-        # 2) Lockopia Time-of-Day Emotional Lighting Arc!
-        #    0-24s: bright morning  |  24-42s: golden sunset  |  42-55s: dusk/night alarm  |  55-60s: victory morning!
+        # 2) Lockopia Time-of-Day Emotional Lighting Arc (bright flat pastel + readable night brick!)
         if t < 24.0:
-            sky_c = hex_rgb("#6bbcf0")
+            sky_c = hex_rgb("#6bbcf2")
             key_c = hex_rgb("#fff6e5")
             key_e, fill_e, rim_e = 3.4, 0.95, 1.15
             sun_pitch = math.radians(48)
             lamp_e = 0.0
-            cb.gain = (1.18, 1.18, 1.20)
-            cb.gamma = (1.08, 1.09, 1.10)
-            cb.lift = (1.02, 1.03, 1.05)
+            cb.gain = (1.14, 1.14, 1.14)
+            cb.gamma = (1.06, 1.06, 1.06)
+            cb.lift = (1.03, 1.03, 1.04)
         elif t < 42.0:
             k = smooth((t - 24.0) / 6.0)
-            sky_c = lerp_rgb(hex_rgb("#6bbcf0"), hex_rgb("#f09e60"), k)
+            sky_c = lerp_rgb(hex_rgb("#6bbcf2"), hex_rgb("#f0a467"), k)
             key_c = lerp_rgb(hex_rgb("#fff6e5"), hex_rgb("#ffb066"), k)
             key_e = lerp(3.4, 2.8, k)
             fill_e = lerp(0.95, 0.72, k)
             rim_e = lerp(1.15, 1.45, k)
             sun_pitch = lerp(math.radians(48), math.radians(24), k)
             lamp_e = lerp(0.0, 26.0, k)
-            cb.gain = (lerp(1.18, 1.28, k), lerp(1.18, 1.08, k), lerp(1.20, 0.92, k))
-            cb.gamma = (lerp(1.08, 1.12, k), lerp(1.09, 1.04, k), lerp(1.10, 0.96, k))
-            cb.lift = (lerp(1.02, 1.06, k), lerp(1.03, 1.00, k), lerp(1.05, 0.96, k))
+            cb.gain = (lerp(1.14, 1.24, k), lerp(1.14, 1.06, k), lerp(1.14, 0.90, k))
+            cb.gamma = (lerp(1.06, 1.10, k), lerp(1.06, 1.03, k), lerp(1.06, 0.96, k))
+            cb.lift = (lerp(1.03, 1.05, k), lerp(1.03, 1.01, k), lerp(1.04, 0.97, k))
         elif t < T["loopIn"]:
             k = smooth((t - 42.0) / 4.5)
-            sky_c = lerp_rgb(hex_rgb("#f09e60"), hex_rgb("#223461"), k)
+            sky_c = lerp_rgb(hex_rgb("#f0a467"), hex_rgb("#131824"), k)
             key_c = lerp_rgb(hex_rgb("#ffb066"), hex_rgb("#8eb2ff"), k)
             key_e = lerp(2.8, 1.15, k)
             fill_e = lerp(0.72, 0.45, k)
             rim_e = lerp(1.45, 1.55, k)
             sun_pitch = math.radians(32)
             lamp_e = lerp(26.0, 95.0, k)
-            pulse = 0.10 * (0.5 + 0.5 * math.sin(t * 12.0)) if (T["vibeIn"] <= t < T["inkOut"]) else 0.0
-            cb.gain = (lerp(1.28, 0.90 + pulse, k), lerp(1.08, 0.94, k), lerp(0.92, 1.26, k))
-            cb.gamma = (lerp(1.12, 0.94 + pulse, k), lerp(1.04, 0.96, k), lerp(0.96, 1.12, k))
-            cb.lift = (lerp(1.06, 0.94 + pulse * 0.5, k), lerp(1.00, 0.95, k), lerp(0.96, 1.08, k))
+            pulse = 0.08 * (0.5 + 0.5 * math.sin(t * 12.0)) if (T["vibeIn"] <= t < T["inkOut"]) else 0.0
+            # Keep foreground crisp & warmly lit against deep charcoal-blue night sky (03_stad_97s_night.jpg!)
+            cb.gain = (lerp(1.24, 1.02 + pulse, k), lerp(1.06, 1.00, k), lerp(0.90, 1.14, k))
+            cb.gamma = (lerp(1.10, 1.02 + pulse * 0.6, k), lerp(1.03, 1.00, k), lerp(0.96, 1.08, k))
+            cb.lift = (lerp(1.05, 0.97, k), lerp(1.01, 0.97, k), lerp(0.97, 1.04, k))
         else:
             k = smooth((t - T["loopIn"]) / 3.0)
-            sky_c = lerp_rgb(hex_rgb("#223461"), hex_rgb("#73c2f5"), k)
+            sky_c = lerp_rgb(hex_rgb("#131824"), hex_rgb("#73c2f5"), k)
             key_c = lerp_rgb(hex_rgb("#8eb2ff"), hex_rgb("#fff7e8"), k)
             key_e = lerp(1.15, 3.6, k)
             fill_e = lerp(0.45, 1.05, k)
             rim_e = lerp(1.55, 1.25, k)
             sun_pitch = math.radians(46)
             lamp_e = lerp(95.0, 0.0, k)
-            cb.gain = (lerp(0.90, 1.20, k), lerp(0.94, 1.20, k), lerp(1.26, 1.22, k))
-            cb.gamma = (lerp(0.94, 1.09, k), lerp(0.96, 1.09, k), lerp(1.12, 1.10, k))
-            cb.lift = (lerp(0.94, 1.02, k), lerp(0.95, 1.03, k), lerp(1.08, 1.05, k))
+            cb.gain = (lerp(1.02, 1.16, k), lerp(1.00, 1.16, k), lerp(1.14, 1.16, k))
+            cb.gamma = (lerp(1.02, 1.07, k), lerp(1.00, 1.07, k), lerp(1.08, 1.07, k))
+            cb.lift = (lerp(0.97, 1.03, k), lerp(0.97, 1.03, k), lerp(1.04, 1.04, k))
 
         world.color = sky_c
         bg.inputs["Color"].default_value = (*sky_c, 1.0)
@@ -1155,6 +1298,8 @@ def build_scene(args):
         set_vis(road_obj, not in_sub)
         for so in col_sub.objects:
             set_vis(so, in_sub)
+        set_vis(floor_glow_r, in_vibe or in_ink)
+        set_vis(floor_glow_c, in_skim and t >= T["rfIn"])
         set_tree_vis(truck_root, in_truck)
         for cl in chain_links:
             set_vis(cl, in_truck)
