@@ -35,24 +35,24 @@ for i, g in enumerate(pages):
 
 # Lockopia red-outline floating tags (NO box, 1-2s right over revealed mechanism!)
 RTAGS = [
-    (wt(29),  wt(35),  "SAFE VAULT"),
-    (wt(73),  wt(80),  "ANCHOR BOLTS"),
-    (wt(88),  wt(94),  "CUTTING TORCH"),
-    (wt(108), wt(115), "GLASS RELOCKER"),
-    (wt(117), wt(124), "LOCKED 4/4"),
-    (wt(132), wt(139), "SHOCK SENSOR"),
-    (wt(146), wt(153), "INK PACKS"),
-    (wt(162), wt(169), "FAKE SKIMMER"),
-    (wt(177), wt(185), "JITTER + EMI"),
+    (wt(29),  wt(37),  "SAFE VAULT"),
+    (wt(75),  wt(82),  "ANCHOR BOLTS"),
+    (wt(91),  wt(98),  "CUTTING TORCH"),
+    (wt(110), wt(116), "GLASS RELOCKER"),
+    (wt(119), wt(126), "LOCKED 4/4"),
+    (wt(134), wt(141), "SHOCK SENSOR"),
+    (wt(148), wt(155), "INK PACKS"),
+    (wt(164), wt(171), "FAKE SKIMMER"),
+    (wt(179), wt(187), "JITTER + EMI"),
 ]
 
 # Diegetic micro-UI counters
 COUNTERS = [
-    (wt(57),  wt(72),  "MOVED",  "0.0 mm",    "#4ade80"),
-    (wt(87),  wt(101), "TEMP",   "1600°C",    "#ff7a18"),
-    (wt(116), wt(130), "PINS",   "4/4 JAM",   "#ef4444"),
-    (wt(132), wt(146), "SHOCK",  "9.4 G",     "#ef4444"),
-    (wt(184), wt(191), "SIGNAL", "SCRAMBLED", "#ff7a18"),
+    (wt(59),  wt(74),  "MOVED",  "0.0 mm",    "#4ade80"),
+    (wt(89),  wt(103), "TEMP",   "1600°C",    "#ff7a18"),
+    (wt(118), wt(132), "PINS",   "4/4 JAM",   "#ef4444"),
+    (wt(134), wt(148), "SHOCK",  "9.4 G",     "#ef4444"),
+    (wt(186), wt(193), "SIGNAL", "SCRAMBLED", "#ff7a18"),
 ]
 
 HTML = f'''<!doctype html>
@@ -115,13 +115,13 @@ HTML = f'''<!doctype html>
       <audio id="voice-track" src="./voice.mp3" data-start="0" data-duration="{TOTAL_DUR}" data-volume="1.0" data-track-index="20"></audio>
       <audio id="sfx-crowbar" src="./sfx/crack.mp3" data-start="0.02" data-duration="1.2" data-volume="0.55" data-track-index="21"></audio>
       <audio id="sfx-vault" src="./sfx/whoosh.mp3" data-start="{wt(28)}" data-duration="0.27" data-volume="0.45" data-track-index="22"></audio>
-      <audio id="sfx-snap" src="./sfx/boom.mp3" data-start="{wt(59)}" data-duration="1.2" data-volume="0.60" data-track-index="23"></audio>
-      <audio id="sfx-bolts" src="./sfx/thud.ogg" data-start="{wt(72)}" data-duration="0.5" data-volume="0.55" data-track-index="24"></audio>
-      <audio id="sfx-glass" src="./sfx/crack.mp3" data-start="{wt(112)}" data-duration="1.1" data-volume="0.65" data-track-index="25"></audio>
-      <audio id="sfx-pins" src="./sfx/click.ogg" data-start="{wt(116)}" data-duration="0.44" data-volume="0.65" data-track-index="26"></audio>
-      <audio id="sfx-ink" src="./sfx/boom.mp3" data-start="{wt(147)}" data-duration="1.1" data-volume="0.55" data-track-index="27"></audio>
-      <audio id="sfx-skim" src="./sfx/click.ogg" data-start="{wt(166)}" data-duration="0.44" data-volume="0.50" data-track-index="28"></audio>
-      <audio id="sfx-emi" src="./sfx/whoosh.mp3" data-start="{wt(184)}" data-duration="0.27" data-volume="0.58" data-track-index="29"></audio>
+      <audio id="sfx-snap" src="./sfx/boom.mp3" data-start="{wt(61)}" data-duration="1.2" data-volume="0.60" data-track-index="23"></audio>
+      <audio id="sfx-bolts" src="./sfx/thud.ogg" data-start="{wt(74)}" data-duration="0.5" data-volume="0.55" data-track-index="24"></audio>
+      <audio id="sfx-glass" src="./sfx/crack.mp3" data-start="{wt(114)}" data-duration="1.1" data-volume="0.65" data-track-index="25"></audio>
+      <audio id="sfx-pins" src="./sfx/click.ogg" data-start="{wt(118)}" data-duration="0.44" data-volume="0.65" data-track-index="26"></audio>
+      <audio id="sfx-ink" src="./sfx/boom.mp3" data-start="{wt(150)}" data-duration="1.1" data-volume="0.55" data-track-index="27"></audio>
+      <audio id="sfx-skim" src="./sfx/click.ogg" data-start="{wt(170)}" data-duration="0.44" data-volume="0.50" data-track-index="28"></audio>
+      <audio id="sfx-emi" src="./sfx/whoosh.mp3" data-start="{wt(186)}" data-duration="0.27" data-volume="0.58" data-track-index="29"></audio>
     </div>
 
     <script>
