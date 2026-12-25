@@ -740,10 +740,9 @@ def build_glb_character(name, role, col, tex_paths, loc=(0, 0, 0), rot_z=0.0):
         nm = mo.name.lower()
         mat_nm = (mo.data.materials[0].name.lower() if (mo.data.materials and mo.data.materials[0]) else "")
         key = f"{nm} {mat_nm}"
-        # Hide glTF bone-display helper Icosphere!
+        # Permanently DELETE glTF bone-display helper Icosphere so set_tree_vis can never re-show it!
         if "icosphere" in key or (not any(t in key for t in ("top", "bottom", "shoe", "body", "eyewear", "eyelash", "default"))):
-            mo.hide_render = True
-            mo.hide_viewport = True
+            bpy.data.objects.remove(mo, do_unlink=True)
             continue
         if "eyewear" in key:
             mo.hide_render = not role_cfg["glasses"]
@@ -775,33 +774,39 @@ def build_glb_character(name, role, col, tex_paths, loc=(0, 0, 0), rot_z=0.0):
             add_ink_hull(mo, 0.0038)
         print(f"  [GLB-MESH] {name}: obj={mo.name} mat={mat_nm}", flush=True)
 
-    # Parent crisp Lockopia hats straight onto the Mixamo Head bone (scaled to world head size!)
+    # Place crisp Lockopia hats snugly right on the exact skull crown of each Mixamo Head!
     head_pb = find_bone(arm_obj, "Head_06") or find_bone(arm_obj, "Head") if arm_obj else None
     hat_kind, hat_hex = role_cfg["hat"]
     if arm_obj is not None and head_pb is not None and hat_kind != "none":
         hat_m = make_flat_role_mat(f"{name}_Hat", hat_hex)
-        # Measure actual world head height & compute clean child offset inside Head bone
         bpy.context.view_layer.update()
-        hat_piv = add_empty(f"{name}_HatPiv", loc=(0, 0, 0), col=col)
-        hat_piv.parent = arm_obj
-        hat_piv.parent_type = "BONE"
-        hat_piv.parent_bone = head_pb.name
-        # Reset child inverse so origin sits cleanly at Head bone head -> shift up to crown!
-        hat_piv.matrix_parent_inverse = Matrix.Identity(4)
-        hat_piv.location = (0.0, 0.0, 0.0)
-        # Compensate armature scale (0.388) so hat renders at exact real-world head size (~22cm!)
-        inv_s = 1.0 / max(0.05, arm_obj.scale.x)
-        hat_piv.scale = (inv_s, inv_s, inv_s)
-        # Place dome snugly over crown of skull (Mixamo head tail sits slightly above eyes!)
+        body_pts = []
+        for mo in meshes:
+            try:
+                mn = mo.name
+            except ReferenceError:
+                continue
+            mat_nm = (mo.data.materials[0].name.lower() if (mo.data.materials and mo.data.materials[0]) else "")
+            if "body" in (mn.lower() + " " + mat_nm) and "eyelash" not in (mn.lower() + " " + mat_nm):
+                for v in mo.data.vertices:
+                    body_pts.append(mo.matrix_world @ v.co)
+        skull_top = max((p.z for p in body_pts), default=root.location.z + 1.76)
+        head_world = arm_obj.matrix_world @ head_pb.head
+        crown_world = Vector((head_world.x, head_world.y, skull_top - 0.048))
+        crown_local = root.matrix_world.inverted() @ crown_world
+        print(f"  [HAT] {name} ({hat_kind}): skull_top={skull_top:.3f} head_w={tuple(round(x,3) for x in head_world)} local={tuple(round(x,3) for x in crown_local)}", flush=True)
+        hat_piv = add_empty(f"{name}_HatPiv", loc=crown_local, parent=root, col=col)
         if hat_kind == "cap":
-            add_sphere(f"{name}_CapDome", 0.118, (0, -0.055, 0.0), hat_m, col, scale=(0.92, 0.72, 1.06), segs=22, rings=12, parent=hat_piv, ink=0.005)
-            add_cyl(f"{name}_CapBill", 0.095, 0.022, (0, -0.088, 0.105), hat_m, col, rot=(math.radians(96), 0, 0), verts=18, parent=hat_piv, ink=0.004)
+            add_sphere(f"{name}_CapDome", 0.118, (0, 0.008, -0.012), hat_m, col, scale=(0.94, 1.06, 0.78), segs=22, rings=12, parent=hat_piv, ink=0.005)
+            add_cyl(f"{name}_CapBill", 0.095, 0.022, (0, -0.105, -0.028), hat_m, col, rot=(math.radians(10), 0, 0), verts=18, parent=hat_piv, ink=0.004)
+            add_sphere(f"{name}_CapBtn", 0.015, (0, 0.008, 0.075), hat_m, col, parent=hat_piv, ink=0.003)
         elif hat_kind == "beanie":
-            add_sphere(f"{name}_Beanie", 0.122, (0, -0.042, 0.0), hat_m, col, scale=(0.94, 0.80, 1.06), segs=22, rings=12, parent=hat_piv, ink=0.005)
-            add_torus(f"{name}_BeanieCuff", 0.108, 0.024, (0, -0.082, 0.0), hat_m, col, rot=(math.radians(90), 0, 0), maj_seg=22, min_seg=8, parent=hat_piv)
+            add_sphere(f"{name}_Beanie", 0.122, (0, 0.010, -0.005), hat_m, col, scale=(0.96, 1.06, 0.86), segs=22, rings=12, parent=hat_piv, ink=0.005)
+            add_torus(f"{name}_BeanieCuff", 0.110, 0.022, (0, 0.008, -0.042), hat_m, col, maj_seg=22, min_seg=8, parent=hat_piv)
         elif hat_kind == "hardhat":
-            add_sphere(f"{name}_HHat", 0.132, (0, -0.042, 0.0), hat_m, col, scale=(0.98, 0.76, 1.10), segs=22, rings=12, parent=hat_piv, ink=0.0055)
-            add_torus(f"{name}_HHatBrim", 0.124, 0.018, (0, -0.086, 0.005), hat_m, col, rot=(math.radians(90), 0, 0), maj_seg=22, min_seg=8, parent=hat_piv)
+            add_sphere(f"{name}_HHat", 0.132, (0, 0.008, 0.004), hat_m, col, scale=(0.98, 1.10, 0.82), segs=22, rings=12, parent=hat_piv, ink=0.0055)
+            add_torus(f"{name}_HHatBrim", 0.124, 0.018, (0, 0.004, -0.042), hat_m, col, maj_seg=22, min_seg=8, parent=hat_piv)
+            add_box(f"{name}_HHatRidge", (0.028, 0.17, 0.028), (0, 0.008, 0.102), hat_m, col, bevel=0.006, parent=hat_piv, ink=0.003)
 
     return {"root": root, "arm": arm_obj, "glb": True}
 
