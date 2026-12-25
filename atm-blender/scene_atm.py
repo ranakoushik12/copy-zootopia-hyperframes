@@ -810,7 +810,7 @@ def build_glb_character(name, role, col, tex_paths, loc=(0, 0, 0), rot_z=0.0):
             add_torus(f"{name}_HHatBrim", 0.124, 0.018, (0, 0.004, -0.042), hat_m, col, maj_seg=22, min_seg=8, parent=hat_piv)
             add_box(f"{name}_HHatRidge", (0.028, 0.17, 0.028), (0, 0.008, 0.102), hat_m, col, bevel=0.006, parent=hat_piv, ink=0.003)
 
-    return {"root": root, "arm": arm_obj, "glb": True}
+    return {"root": root, "arm": arm_obj, "glb": True, "hat_piv": bpy.data.objects.get(f"{name}_HatPiv"), "hat_base": bpy.data.objects.get(f"{name}_HatPiv").location.copy() if bpy.data.objects.get(f"{name}_HatPiv") else None}
 
 
 # ── Lockopia Tall Stylized Comic Human Builder (~7.2 heads tall, zero ball joints!) ──
@@ -1758,11 +1758,19 @@ def build_scene(args):
         in_hopeless = T["hopelessIn"] <= t < T["inkOut"]
         set_tree_vis(builder["root"], in_sub or (T["vaultIn"] <= t < T["vaultOut"]) or t >= T["loopIn"])
         set_tree_vis(thief["root"], not in_pov and not in_glass and not in_vibe and (t < T["truckOut"] or in_torch or in_ink or in_hopeless))
-        # Signature Lockopia single cartoon blue teardrop during hopeless pivot!
+        # Signature Lockopia single cartoon blue teardrop + beanie follows bowed head during hopeless pivot!
         set_vis(thief_tear, in_hopeless)
+        if thief.get("hat_piv") and thief.get("hat_base") is not None:
+            hp, hb = thief["hat_piv"], thief["hat_base"]
+            if in_hopeless:
+                hp.location = (hb.x, hb.y - 0.095, hb.z - 0.068)
+                hp.rotation_euler = (math.radians(-22), 0, 0)
+            else:
+                hp.location = hb
+                hp.rotation_euler = (0, 0, 0)
         if in_hopeless:
             td = clamp((t - T["hopelessIn"]) / 1.0)
-            thief_tear.location = tv((-0.51, 1.56 - td * 0.08, 0.79))
+            thief_tear.location = tv((-0.52, 1.54 - td * 0.04, 0.78))
 
         nod = math.sin(t * 2.8) * 0.07
         if t < T["pryEnd"]:
