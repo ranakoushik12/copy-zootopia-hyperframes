@@ -105,7 +105,7 @@ HTML = f'''<!doctype html>
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="{TOTAL_DUR}" data-width="1080" data-height="1920" data-fps="30">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{TOTAL_DUR}" data-width="1080" data-height="1920" data-fps="60">
       <video id="blender-vid" class="clip" src="./blender_3d.mp4" data-start="0" data-duration="{TOTAL_DUR}" data-track-index="0" muted playsinline></video>
       <div id="vignette"></div>
       <div id="rtag"></div>

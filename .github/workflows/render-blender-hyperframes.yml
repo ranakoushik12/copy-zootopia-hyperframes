@@ -93,7 +93,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        chunk: [0, 1, 2, 3, 4, 5]
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
 
@@ -109,13 +109,13 @@ jobs:
           tar -xf /tmp/blender.tar.xz -C "$HOME/blender" --strip-components=1
           rm -f /tmp/blender.tar.xz
 
-      - name: Render chunk ${{ matrix.chunk }}/6
+      - name: Render chunk ${{ matrix.chunk }}/10
         run: |
           W=$(echo "${{ inputs.resolution }}" | cut -dx -f1)
           H=$(echo "${{ inputs.resolution }}" | cut -dx -f2)
           FPS=${{ inputs.fps }}
           TOTAL=$(( 5983 * FPS / 100 ))
-          PER=$(( (TOTAL + 5) / 6 ))
+          PER=$(( (TOTAL + 9) / 10 ))
           S=$(( ${{ matrix.chunk }} * PER + 1 ))
           E=$(( (${{ matrix.chunk }} + 1) * PER ))
           if [ "$E" -gt "$TOTAL" ]; then E=$TOTAL; fi
@@ -153,7 +153,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Download all 6 Blender chunks (same run)
+      - name: Download all 10 Blender chunks (same run)
         if: inputs.mode == 'full'
         uses: actions/download-artifact@v4
         with:
@@ -161,15 +161,13 @@ jobs:
           path: chunks
           merge-multiple: true
 
-      - name: Download all 6 Blender chunks (reused source run)
+      - name: Download all 10 Blender chunks (reused source run)
         if: inputs.mode == 'assemble-only'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p chunks chunks_raw
-          gh run download "${{ inputs.source_run_id }}" --repo "${{ github.repository }}" \
-            -n blender-chunk-0 -n blender-chunk-1 -n blender-chunk-2 \
-            -n blender-chunk-3 -n blender-chunk-4 -n blender-chunk-5 -D chunks_raw
+          gh run download "${{ inputs.source_run_id }}" --repo "${{ github.repository }}" -D chunks_raw
           find chunks_raw -name "chunk_*.mp4" -exec mv -f {} chunks/ \;
           rm -rf chunks_raw
           ls -lh chunks/
@@ -188,7 +186,7 @@ jobs:
       - name: Stitch Blender chunks + build HyperFrames overlay composition
         run: |
           : > concat.txt
-          for i in 0 1 2 3 4 5; do
+          for i in 0 1 2 3 4 5 6 7 8 9; do
             printf "file '%s'\n" "$(pwd)/chunks/chunk_${i}.mp4" >> concat.txt
           done
           ffmpeg -hide_banner -loglevel error -y -f concat -safe 0 -i concat.txt \

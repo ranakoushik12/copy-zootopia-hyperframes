@@ -83,69 +83,71 @@ def tv(p) -> Vector:
     return Vector((p[0], -p[2], p[1]))
 
 
-# ── Timeline beats (exact match to voiceover words.json)
+# ── Timeline beats (exact match to 209-word ElevenLabs words.json!)
 T = {
     "pryStart": wt(14),
     "pryEnd": wt(28),
     "vaultIn": wt(28),
-    "vaultOut": wt(42),
-    "truckIn": wt(42),
-    "snapAt": wt(58),
-    "truckOut": wt(72),
-    "subIn": wt(72),
-    "subOut": wt(86),
-    "torchIn": wt(86),
-    "torchOut": wt(101),
-    "glassIn": wt(101),
-    "glassBreak": wt(112),
-    "pinsAt": wt(115),
-    "jamAt": wt(122),
-    "glassOut": wt(130),
-    "vibeIn": wt(130),
-    "vibeOut": wt(146),
-    "inkIn": wt(146),
-    "inkBurst": wt(148),
-    "inkOut": wt(160),
-    "skimIn": wt(160),
-    "rfIn": wt(169),
-    "cardIn": wt(176),
-    "emiIn": wt(184),
-    "skimOut": wt(191),
-    "loopIn": wt(191),
+    "vaultOut": wt(44),
+    "truckIn": wt(44),
+    "snapAt": wt(61),
+    "truckOut": wt(74),
+    "subIn": wt(74),
+    "subOut": wt(88),
+    "torchIn": wt(88),
+    "torchOut": wt(103),
+    "glassIn": wt(103),
+    "glassBreak": wt(114),
+    "pinsAt": wt(118),
+    "jamAt": wt(124),
+    "glassOut": wt(132),
+    "vibeIn": wt(132),
+    "vibeOut": wt(148),
+    "inkIn": wt(148),
+    "inkBurst": wt(150),
+    "hopelessIn": wt(158),
+    "inkOut": wt(162),
+    "skimIn": wt(162),
+    "rfIn": wt(171),
+    "cardIn": wt(178),
+    "emiIn": wt(186),
+    "skimOut": wt(193),
+    "loopIn": wt(193),
 }
 
-# 28 crisp Lockopia camera cuts: (t0, t1, pos0_three, tgt0_three, pos1_three, tgt1_three, focal_mm)
+# 28 crisp Lockopia camera cuts synced EXACTLY to ElevenLabs 209-word timestamps!
 SHOTS = [
     (0.0,     wt(7),     [0.95, 1.48, 3.15],   [0.10, 1.24, 0.14],   [0.72, 1.42, 2.75],   [0.10, 1.24, 0.14],  34),
     (wt(7),   wt(14),    [2.75, 2.35, 7.20],   [0.10, 1.85, -0.35],  [2.20, 2.05, 6.10],   [0.05, 1.72, -0.35], 32),
     (wt(14),  wt(21),    [-1.55, 1.56, 3.00],  [0.06, 1.26, 0.16],   [-1.18, 1.48, 2.52],  [0.06, 1.26, 0.12],  40),
     (wt(21),  wt(28),    [2.10, 1.65, 3.35],   [0.02, 1.16, -0.15],  [1.60, 1.52, 2.82],   [0.02, 1.16, -0.20], 40),
-    (wt(28),  wt(37),    [4.40, 5.20, 5.60],   [-0.10, 1.05, -0.35], [3.55, 4.45, 4.70],   [-0.10, 1.05, -0.35],35),
-    (wt(37),  wt(42),    [-0.95, 1.18, 2.35],  [0.00, 0.96, -0.28],  [0.52, 1.14, 2.08],   [0.00, 0.96, -0.28], 42),
-    (wt(42),  wt(51),    [5.30, 2.40, 7.80],   [0.15, 0.98, 2.05],   [4.40, 2.12, 6.85],   [0.15, 0.98, 2.45],  34),
-    (wt(51),  wt(57),    [-3.25, 0.88, 5.10],  [0.00, 0.72, 2.35],   [-2.80, 0.94, 5.45],  [0.00, 0.72, 2.55],  38),
-    (wt(57),  wt(65),    [2.55, 1.55, 6.05],   [0.00, 0.96, 1.75],   [1.92, 1.44, 5.20],   [0.00, 0.96, 1.30],  36),
-    (wt(65),  wt(72),    [3.10, 1.72, 4.30],   [0.62, 1.18, 0.14],   [2.60, 1.62, 3.72],   [0.52, 1.18, 0.10],  38),
-    (wt(72),  wt(81),    [-1.95, 0.42, 4.10],  [0.00, -0.42, 0.10],  [-1.25, 0.25, 3.35],  [0.00, -0.45, 0.10], 34),
-    (wt(81),  wt(86),    [1.65, 0.22, 3.05],   [0.00, -0.48, 0.15],  [1.05, 0.08, 2.55],   [0.00, -0.48, 0.15], 38),
-    (wt(86),  wt(95),    [1.68, 1.45, 3.05],   [0.00, 1.04, 0.05],   [1.20, 1.36, 2.48],   [0.00, 1.04, 0.05],  42),
-    (wt(95),  wt(101),   [-1.08, 1.30, 2.28],  [0.04, 1.04, 0.05],   [-0.62, 1.24, 1.92],  [0.08, 1.04, 0.05],  48),
-    (wt(101), wt(112),   [0.32, 1.18, 2.35],   [0.00, 1.02, 0.44],   [-0.18, 1.14, 1.95],  [0.00, 1.02, 0.44],  38),
-    (wt(112), wt(115),   [-0.25, 1.15, 2.10],  [0.00, 1.02, 0.44],   [0.20, 1.10, 1.85],   [0.00, 1.02, 0.44],  40),
-    (wt(115), wt(122),   [0.45, 1.18, 2.25],   [0.00, 1.02, 0.44],   [0.12, 1.14, 1.92],   [0.00, 1.02, 0.44],  38),
-    (wt(122), wt(130),   [0.95, 1.22, 2.65],   [0.08, 1.02, 0.42],   [0.58, 1.16, 2.22],   [0.05, 1.02, 0.42],  36),
-    (wt(130), wt(139),   [-2.25, 1.95, 3.95],  [0.00, 1.20, 0.02],   [-1.78, 1.74, 3.35],  [0.00, 1.20, 0.02],  38),
-    (wt(139), wt(146),   [0.34, 1.60, 1.98],   [0.00, 1.48, 0.42],   [-0.18, 1.56, 1.68],  [0.00, 1.48, 0.42],  52),
-    (wt(146), wt(152),   [0.52, 1.12, 2.55],   [0.00, 0.78, 0.36],   [-0.15, 1.05, 2.15],  [0.00, 0.78, 0.36],  38),
-    (wt(152), wt(160),   [1.75, 1.38, 2.95],   [0.12, 0.90, 0.25],   [1.25, 1.28, 2.45],   [0.10, 0.90, 0.25],  36),
-    # First-person POV hand clipping fake skimmer!
-    (wt(160), wt(170),   [0.44, 1.38, 1.42],   [0.30, 1.22, 0.42],   [0.34, 1.32, 1.12],   [0.30, 1.22, 0.42],  30),
-    (wt(170), wt(176),   [-0.44, 1.44, 1.98],  [0.30, 1.22, 0.34],   [0.14, 1.36, 1.65],   [0.30, 1.22, 0.34],  44),
-    (wt(176), wt(184),   [0.82, 1.42, 1.50],   [0.30, 1.22, 0.34],   [0.54, 1.35, 1.22],   [0.30, 1.22, 0.34],  48),
-    (wt(184), wt(191),   [1.28, 1.52, 2.24],   [0.30, 1.22, 0.34],   [0.82, 1.42, 1.84],   [0.30, 1.22, 0.34],  42),
+    (wt(28),  wt(39),    [4.40, 5.20, 5.60],   [-0.10, 1.05, -0.35], [3.55, 4.45, 4.70],   [-0.10, 1.05, -0.35],35),
+    (wt(39),  wt(44),    [-0.95, 1.18, 2.35],  [0.00, 0.96, -0.28],  [0.52, 1.14, 2.08],   [0.00, 0.96, -0.28], 42),
+    (wt(44),  wt(53),    [5.30, 2.40, 7.80],   [0.15, 0.98, 2.05],   [4.40, 2.12, 6.85],   [0.15, 0.98, 2.45],  34),
+    (wt(53),  wt(59),    [-3.25, 0.88, 5.10],  [0.00, 0.72, 2.35],   [-2.80, 0.94, 5.45],  [0.00, 0.72, 2.55],  38),
+    (wt(59),  wt(67),    [2.55, 1.55, 6.05],   [0.00, 0.96, 1.75],   [1.92, 1.44, 5.20],   [0.00, 0.96, 1.30],  36),
+    (wt(67),  wt(74),    [3.10, 1.72, 4.30],   [0.62, 1.18, 0.14],   [2.60, 1.62, 3.72],   [0.52, 1.18, 0.10],  38),
+    (wt(74),  wt(83),    [-1.95, 0.42, 4.10],  [0.00, -0.42, 0.10],  [-1.25, 0.25, 3.35],  [0.00, -0.45, 0.10], 34),
+    (wt(83),  wt(88),    [1.65, 0.22, 3.05],   [0.00, -0.48, 0.15],  [1.05, 0.08, 2.55],   [0.00, -0.48, 0.15], 38),
+    (wt(88),  wt(97),    [1.68, 1.45, 3.05],   [0.00, 1.04, 0.05],   [1.20, 1.36, 2.48],   [0.00, 1.04, 0.05],  42),
+    (wt(97),  wt(103),   [-1.08, 1.30, 2.28],  [0.04, 1.04, 0.05],   [-0.62, 1.24, 1.92],  [0.08, 1.04, 0.05],  48),
+    (wt(103), wt(114),   [0.32, 1.18, 2.35],   [0.00, 1.02, 0.44],   [-0.18, 1.14, 1.95],  [0.00, 1.02, 0.44],  38),
+    (wt(114), wt(118),   [-0.25, 1.15, 2.10],  [0.00, 1.02, 0.44],   [0.20, 1.10, 1.85],   [0.00, 1.02, 0.44],  40),
+    (wt(118), wt(124),   [0.45, 1.18, 2.25],   [0.00, 1.02, 0.44],   [0.12, 1.14, 1.92],   [0.00, 1.02, 0.44],  38),
+    (wt(124), wt(132),   [0.95, 1.22, 2.65],   [0.08, 1.02, 0.42],   [0.58, 1.16, 2.22],   [0.05, 1.02, 0.42],  36),
+    (wt(132), wt(141),   [-2.25, 1.95, 3.95],  [0.00, 1.20, 0.02],   [-1.78, 1.74, 3.35],  [0.00, 1.20, 0.02],  38),
+    (wt(141), wt(148),   [0.34, 1.60, 1.98],   [0.00, 1.48, 0.42],   [-0.18, 1.56, 1.68],  [0.00, 1.48, 0.42],  52),
+    (wt(148), wt(155),   [0.52, 1.12, 2.55],   [0.00, 0.78, 0.36],   [-0.15, 1.05, 2.15],  [0.00, 0.78, 0.36],  38),
+    # Hopeless 1-tear Thief close-up pivot right before skimmer climax!
+    (wt(155), wt(162),   [-0.42, 1.58, 1.78],  [-0.56, 1.50, 0.65],  [-0.36, 1.54, 1.54],  [-0.56, 1.50, 0.65], 48),
+    # Clean full-frame first-person POV hand sliding fake skimmer onto card slot!
+    (wt(162), wt(171),   [0.30, 1.28, 1.24],   [0.30, 1.22, 0.44],   [0.30, 1.26, 1.02],   [0.30, 1.22, 0.44],  32),
+    (wt(171), wt(178),   [-0.44, 1.44, 1.98],  [0.30, 1.22, 0.34],   [0.14, 1.36, 1.65],   [0.30, 1.22, 0.34],  44),
+    (wt(178), wt(186),   [0.82, 1.42, 1.50],   [0.30, 1.22, 0.34],   [0.54, 1.35, 1.22],   [0.30, 1.22, 0.34],  48),
+    (wt(186), wt(193),   [1.28, 1.52, 2.24],   [0.30, 1.22, 0.34],   [0.82, 1.42, 1.84],   [0.30, 1.22, 0.34],  42),
     # Victory morning wide pullout!
-    (wt(191), wt(198),   [4.20, 4.65, 6.20],   [0.20, 1.35, -0.25],  [3.10, 2.30, 5.60],   [0.25, 1.30, -0.10], 32),
-    (wt(198), TOTAL_DUR, [2.70, 2.02, 5.20],   [0.18, 1.25, 0.00],   [1.22, 1.52, 2.40],   [0.26, 1.30, 0.14],  38),
+    (wt(193), wt(200),   [4.20, 4.65, 6.20],   [0.20, 1.35, -0.25],  [3.10, 2.30, 5.60],   [0.25, 1.30, -0.10], 32),
+    (wt(200), TOTAL_DUR, [2.70, 2.02, 5.20],   [0.18, 1.25, 0.00],   [1.22, 1.52, 2.40],   [0.26, 1.30, 0.14],  38),
 ]
 
 
@@ -935,7 +937,7 @@ def build_scene(args):
     sh.color_type = "TEXTURE"
     sh.background_type = "WORLD"
     sh.show_shadows = True
-    sh.shadow_intensity = 0.28
+    sh.shadow_intensity = 0.21
     sh.show_cavity = False
     sh.show_backface_culling = True
     sh.show_object_outline = True
@@ -1189,7 +1191,7 @@ def build_scene(args):
         (12.2, -9.8, 4.0, 9.8, 4.0, M["city_b"]),
     ]):
         add_box(f"SkyBldg_{idx}", (w, d, h), tv((cx, h * 0.5 - 0.2, cz)), mc, col_world, bevel=0.05)
-    # Background parked blue sedan
+    # Background parked blue sedan + richer street world (2nd tree, trash bin, bench, bank awning, cartoon tear)!
     bgcar = add_empty("BgCar", loc=tv((-6.8, 0.0, 4.9)), col=col_world)
     add_box("BgCarBody", (2.6, 1.35, 0.62), tv((0, 0.52, 0)), M["truck_bg"], col_world, bevel=0.08, parent=bgcar)
     add_box("BgCarCab", (1.45, 1.24, 0.54), tv((-0.15, 1.05, 0)), M["truck_bg"], col_world, bevel=0.08, parent=bgcar)
@@ -1197,6 +1199,22 @@ def build_scene(args):
     for wx in (-0.82, 0.82):
         for wz in (-0.65, 0.65):
             add_cyl(f"BgWheel_{wx}_{wz}", 0.28, 0.18, tv((wx, 0.28, wz)), M["tire"], col_world, rot=(math.radians(90), 0, 0), parent=bgcar)
+    add_cyl("TreeTrunkR", 0.16, 1.9, tv((4.4, 0.95, 0.55)), M["bark"], col_world, verts=12)
+    for i, (ox, oy, oz, rr, mat) in enumerate([
+        (0.0, 2.45, 0.0, 0.90, M["tree_leaf2"]),
+        (-0.52, 2.18, 0.25, 0.62, M["tree_leaf"]),
+        (0.54, 2.22, -0.20, 0.66, M["tree_leaf"]),
+    ]):
+        add_sphere(f"TreeLeafR_{i}", rr, tv((4.4 + ox, oy, 0.55 + oz)), mat, col_world, segs=18, rings=12)
+    add_cyl("TrashBin", 0.22, 0.72, tv((3.15, 0.36, 0.95)), M["navy"], col_world, verts=16, bevel=0.02)
+    add_torus("TrashRim", 0.23, 0.03, tv((3.15, 0.72, 0.95)), M["steel"], col_world, maj_seg=18, min_seg=8)
+    add_box("BenchSeat", (1.35, 0.42, 0.08), tv((-2.55, 0.42, -0.15)), M["bark"], col_world, bevel=0.015)
+    add_box("BenchBack", (1.35, 0.08, 0.42), tv((-2.55, 0.70, -0.35)), M["bark"], col_world, bevel=0.015)
+    add_box("BenchLegL", (0.08, 0.40, 0.42), tv((-3.08, 0.21, -0.15)), M["steel_dk"], col_world, bevel=0.01)
+    add_box("BenchLegR", (0.08, 0.40, 0.42), tv((-2.02, 0.21, -0.15)), M["steel_dk"], col_world, bevel=0.01)
+    add_box("BankAwning", (4.5, 1.05, 0.14), tv((0.0, 3.65, -0.75)), M["navy"], col_world, rot=(math.radians(14), 0, 0), bevel=0.02)
+    tear_mat = make_toon_mat("CartoonTear", "#38bdf8", roughness=0.2)
+    thief_tear = add_sphere("ThiefTear", 0.024, tv((-0.52, 1.56, 0.79)), tear_mat, col_vfx, scale=(0.75, 0.55, 1.35), ink=0.002)
 
     # ── Subsurface Cutaway (layered earth strata + hazard lip + concrete + rebar + 4 gold hex bolts!) ──
     add_box("SubEarthL", (3.6, 2.2, 1.8), tv((-2.55, -1.02, -0.35)), M["earth"], col_sub, bevel=0.02, uv_scale=(0.5, 0.55))
@@ -1390,9 +1408,23 @@ def build_scene(args):
         cam_data.lens = focal
         cam_data.dof.focus_distance = max(0.5, direction.length)
 
+    def grip_hand(arm, side: str, curl=0.9):
+        """Curls all 5 Mixamo finger bones cleanly around props (crowbar/torch) or relaxed fist!"""
+        pref = "LeftHand" if side == "L" else "RightHand"
+        for f_name in ("Index", "Middle", "Ring", "Pinky"):
+            for j in ("1", "2", "3"):
+                pb = find_bone(arm, f"{pref}{f_name}{j}")
+                if pb:
+                    pb.rotation_mode = "XYZ"
+                    pb.rotation_euler = (curl * 0.95, 0, 0)
+        th = find_bone(arm, f"{pref}Thumb2")
+        if th:
+            th.rotation_mode = "XYZ"
+            th.rotation_euler = (curl * 0.45, 0, curl * (0.35 if side == "L" else -0.35))
+
     def pose_char(ch, sh_l=(0, 0, 0), sh_r=(0, 0, 0), el_l=(-0.4, 0, 0), el_r=(-0.4, 0, 0),
                   torso=(0, 0, 0), head=(0, 0, 0), hip_l=(0, 0, 0), hip_r=(0, 0, 0),
-                  knee_l=(0, 0, 0), knee_r=(0, 0, 0), brow_ang=0.0):
+                  knee_l=(0, 0, 0), knee_r=(0, 0, 0), brow_ang=0.0, grip_l=0.35, grip_r=0.35):
         if ch.get("glb"):
             arm = ch.get("arm")
             if arm is None:
@@ -1413,6 +1445,8 @@ def build_scene(args):
             point_bone_char_dir(arm, find_bone(arm, "RightUpLeg"), leg_dir(hip_r[0], False))
             point_bone_char_dir(arm, find_bone(arm, "LeftLeg"), leg_dir(hip_l[0] - knee_l[0], True))
             point_bone_char_dir(arm, find_bone(arm, "RightLeg"), leg_dir(hip_r[0] - knee_r[0], False))
+            grip_hand(arm, "L", grip_l)
+            grip_hand(arm, "R", grip_r)
             sp = find_bone(arm, "Spine1")
             if sp:
                 sp.rotation_mode = "XYZ"
@@ -1454,9 +1488,9 @@ def build_scene(args):
             key_e, fill_e, rim_e = 3.4, 0.95, 1.15
             sun_pitch = math.radians(48)
             lamp_e = 0.0
-            cb.gain = (1.18, 1.18, 1.18)
-            cb.gamma = (1.07, 1.07, 1.07)
-            cb.lift = (1.03, 1.03, 1.04)
+            cb.gain = (1.22, 1.22, 1.22)
+            cb.gamma = (1.09, 1.09, 1.09)
+            cb.lift = (1.05, 1.05, 1.06)
         elif t < 42.0:
             k = smooth((t - 24.0) / 6.0)
             sky_c = lerp_rgb(hex_rgb("#6bbcf2"), hex_rgb("#f0a467"), k)
@@ -1721,47 +1755,76 @@ def build_scene(args):
         builder["root"].location = tv((-1.05, bob * 0.7, 0.32))
 
         # Hide builder except on engineering reveal beats; keep host & thief cleanly framed (no clipping!)
+        in_hopeless = T["hopelessIn"] <= t < T["inkOut"]
         set_tree_vis(builder["root"], in_sub or (T["vaultIn"] <= t < T["vaultOut"]) or t >= T["loopIn"])
-        set_tree_vis(thief["root"], not in_pov and not in_glass and not in_vibe and (t < T["truckOut"] or in_torch or in_ink))
+        set_tree_vis(thief["root"], not in_pov and not in_glass and not in_vibe and (t < T["truckOut"] or in_torch or in_ink or in_hopeless))
+        # Signature Lockopia single cartoon blue teardrop during hopeless pivot!
+        set_vis(thief_tear, in_hopeless)
+        if in_hopeless:
+            td = clamp((t - T["hopelessIn"]) / 1.0)
+            thief_tear.location = tv((-0.51, 1.56 - td * 0.08, 0.79))
 
+        nod = math.sin(t * 2.8) * 0.07
         if t < T["pryEnd"]:
-            # Thief actively yanking crowbar with angry brow!
             pose_char(thief, sh_r=(math.radians(-68) + math.sin(t * 16) * 0.22, math.radians(-18), 0),
                       el_r=(math.radians(-42), 0, 0), sh_l=(math.radians(-55), math.radians(15), 0),
-                      el_l=(math.radians(-50), 0, 0), torso=(math.radians(14), 0, 0), brow_ang=math.radians(18))
-            # Host gesturing right toward ATM explaining!
+                      el_l=(math.radians(-50), 0, 0), torso=(math.radians(14), 0, 0),
+                      head=(nod, 0, 0), grip_l=0.95, grip_r=1.05)
             pose_char(host, sh_r=(math.radians(-52), math.radians(-20), 0),
                       el_r=(math.radians(-48) + math.sin(t * 4) * 0.14, 0, 0),
-                      head=(math.sin(t * 2.5) * 0.08, 0, math.radians(-16)))
+                      head=(nod, 0, math.radians(-16)), grip_l=0.35, grip_r=0.45)
+            pose_char(builder, head=(nod, 0, 0))
+        elif T["vaultIn"] <= t < T["vaultOut"]:
+            pose_char(thief, sh_l=(math.radians(-28), math.radians(14), 0),
+                      sh_r=(math.radians(-28), math.radians(-14), 0),
+                      el_l=(math.radians(-58), 0, 0), el_r=(math.radians(-58), 0, 0),
+                      head=(math.radians(-10) + nod, 0, 0), grip_l=0.5, grip_r=0.5)
+            pose_char(host, sh_r=(math.radians(-58), math.radians(-16), 0),
+                      el_r=(math.radians(-42) + math.sin(t * 4) * 0.12, 0, 0),
+                      head=(nod, 0, math.radians(-18)), grip_l=0.3, grip_r=0.5)
+            pose_char(builder, sh_r=(math.radians(-62), 0, 0), el_r=(math.radians(-38), 0, 0),
+                      head=(nod, 0, math.radians(16)), grip_l=0.4, grip_r=0.75)
         elif in_truck or in_sub:
             pose_char(host, sh_l=(math.radians(-42), math.radians(12), 0), el_l=(math.radians(-52), 0, 0),
-                      head=(0, 0, math.radians(-22)))
+                      head=(nod, 0, math.radians(-22)), grip_l=0.45, grip_r=0.35)
             pose_char(builder, sh_r=(math.radians(-60), 0, 0), el_r=(math.radians(-35), 0, 0),
-                      head=(0, 0, math.radians(16)))
+                      head=(nod, 0, math.radians(16)), grip_l=0.4, grip_r=0.7)
             pose_char(thief, sh_r=(math.radians(-35), 0, 0), sh_l=(math.radians(-35), 0, 0),
-                      head=(math.radians(14), 0, 0), brow_ang=math.radians(22))
+                      head=(math.radians(14) + nod, 0, 0), grip_l=0.9, grip_r=0.9)
+        elif in_hopeless:
+            pose_char(thief, sh_l=(math.radians(-12), math.radians(6), 0),
+                      sh_r=(math.radians(-12), math.radians(-6), 0),
+                      el_l=(math.radians(-22), 0, 0), el_r=(math.radians(-22), 0, 0),
+                      torso=(math.radians(18), 0, 0), head=(math.radians(24), 0, 0), grip_l=0.6, grip_r=0.6)
+            pose_char(host, sh_l=(math.radians(-22), 0, 0), sh_r=(math.radians(-22), 0, 0), head=(nod, 0, 0))
+            pose_char(builder, head=(nod, 0, 0))
         elif in_glass or in_vibe or in_ink:
-            # Shocked host & busted thief!
             pose_char(host, sh_l=(math.radians(-110), math.radians(18), 0),
                       sh_r=(math.radians(-110), math.radians(-18), 0),
                       el_l=(math.radians(-30), 0, 0), el_r=(math.radians(-30), 0, 0),
-                      brow_ang=math.radians(-14))
+                      head=(nod, 0, 0), grip_l=0.25, grip_r=0.25)
             pose_char(thief, sh_l=(math.radians(-80), 0, 0), el_l=(math.radians(-90), 0, 0),
-                      head=(math.radians(16), 0, 0), brow_ang=math.radians(20))
-            pose_char(builder, sh_r=(math.radians(-55), 0, 0), el_r=(math.radians(-45), 0, 0))
+                      sh_r=(math.radians(-32), 0, 0), el_r=(math.radians(-45), 0, 0),
+                      head=(math.radians(16) + nod, 0, 0), grip_l=0.9, grip_r=0.9)
+            pose_char(builder, sh_r=(math.radians(-55), 0, 0), el_r=(math.radians(-45), 0, 0), head=(nod, 0, 0))
         else:
-            # Confident victory pose!
             pose_char(host, sh_r=(math.radians(-70), math.radians(-16), 0),
                       el_r=(math.radians(-35) + math.sin(t * 4) * 0.1, 0, 0),
-                      sh_l=(math.radians(-22), math.radians(14), 0), el_l=(math.radians(-60), 0, 0))
-            pose_char(builder, sh_l=(math.radians(-65), math.radians(12), 0), el_l=(math.radians(-40), 0, 0))
+                      sh_l=(math.radians(-22), math.radians(14), 0), el_l=(math.radians(-60), 0, 0),
+                      head=(nod, 0, 0), grip_l=0.35, grip_r=0.45)
+            pose_char(thief, sh_l=(math.radians(-20), math.radians(10), 0),
+                      sh_r=(math.radians(-20), math.radians(-10), 0),
+                      el_l=(math.radians(-35), 0, 0), el_r=(math.radians(-35), 0, 0),
+                      head=(nod, 0, 0), grip_l=0.5, grip_r=0.5)
+            pose_char(builder, sh_l=(math.radians(-65), math.radians(12), 0), el_l=(math.radians(-40), 0, 0),
+                      head=(nod, 0, 0), grip_l=0.5, grip_r=0.4)
 
     # ── Render Preview or Frame Range ──
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if args.mode == "preview":
-        times = [0.0, 2.5, 8.5, 13.5, 17.5, 21.5, 26.0, 31.0, 35.5, 40.0, 44.0, 49.5, 53.5, 57.5]
+        times = [0.0, 2.5, 9.0, 13.5, 17.5, 21.5, 26.0, 31.0, 35.5, 40.0, 44.0, 45.8, 49.5, 57.5]
         t_total0 = time.perf_counter()
         for idx, tt in enumerate(times):
             t0 = time.perf_counter()
