@@ -691,10 +691,12 @@ def build_glb_character(name, role, col, tex_paths, loc=(0, 0, 0), rot_z=0.0):
             o.parent = root
 
     bpy.context.view_layer.update()
+    # Filter out glTF bone-display helper Icosphere BEFORE measuring height & grounding feet!
+    real_meshes = [mo for mo in meshes if "icosphere" not in (mo.name.lower() + " " + (mo.data.materials[0].name.lower() if (mo.data.materials and mo.data.materials[0]) else ""))]
     # Normalize height to ~1.76m and ground feet cleanly at Z=0.0 inside root!
-    if meshes:
+    if real_meshes:
         all_pts = []
-        for mo in meshes:
+        for mo in real_meshes:
             for c in mo.bound_box:
                 all_pts.append(mo.matrix_world @ Vector(c))
         z_min = min(p.z for p in all_pts)
@@ -736,57 +738,70 @@ def build_glb_character(name, role, col, tex_paths, loc=(0, 0, 0), rot_z=0.0):
 
     for mo in meshes:
         nm = mo.name.lower()
-        if "eyewear" in nm:
+        mat_nm = (mo.data.materials[0].name.lower() if (mo.data.materials and mo.data.materials[0]) else "")
+        key = f"{nm} {mat_nm}"
+        # Hide glTF bone-display helper Icosphere!
+        if "icosphere" in key or (not any(t in key for t in ("top", "bottom", "shoe", "body", "eyewear", "eyelash", "default"))):
+            mo.hide_render = True
+            mo.hide_viewport = True
+            continue
+        if "eyewear" in key:
             mo.hide_render = not role_cfg["glasses"]
             mo.hide_viewport = not role_cfg["glasses"]
             mo.data.materials.clear()
             mo.data.materials.append(m_glass)
             continue
-        if "eyelash" in nm or "default_bodymat" in nm:
-            # Keep eyelashes/eyes dark & crisp without hull
+        if "eyelash" in key or "default_bodymat" in nm:
             mo.data.materials.clear()
-            mo.data.materials.append(m_glass if "eyelash" in nm else m_skin)
+            mo.data.materials.append(m_glass if "eyelash" in key else m_skin)
             continue
-        if "top" in nm:
+        if "top" in key:
             mo.data.materials.clear()
             mo.data.materials.append(m_top)
             if role_cfg["top"][0] == "tex":
                 planar_z_uv(mo.data, scale_z=0.65)
             add_ink_hull(mo, 0.0045)
-        elif "bottom" in nm:
+        elif "bottom" in key:
             mo.data.materials.clear()
             mo.data.materials.append(m_bot)
             add_ink_hull(mo, 0.0045)
-        elif "shoe" in nm:
+        elif "shoe" in key:
             mo.data.materials.clear()
             mo.data.materials.append(m_shoe)
             add_ink_hull(mo, 0.0040)
         else:
-            # Body/skin — keep realistic sculpted face/hands/fingers with crisp ink silhouette!
             mo.data.materials.clear()
             mo.data.materials.append(m_skin)
             add_ink_hull(mo, 0.0038)
+        print(f"  [GLB-MESH] {name}: obj={mo.name} mat={mat_nm}", flush=True)
 
-    # Parent crisp Lockopia hats straight onto the Mixamo Head bone!
+    # Parent crisp Lockopia hats straight onto the Mixamo Head bone (scaled to world head size!)
     head_pb = find_bone(arm_obj, "Head_06") or find_bone(arm_obj, "Head") if arm_obj else None
     hat_kind, hat_hex = role_cfg["hat"]
     if arm_obj is not None and head_pb is not None and hat_kind != "none":
         hat_m = make_flat_role_mat(f"{name}_Hat", hat_hex)
+        # Measure actual world head height & compute clean child offset inside Head bone
+        bpy.context.view_layer.update()
         hat_piv = add_empty(f"{name}_HatPiv", loc=(0, 0, 0), col=col)
         hat_piv.parent = arm_obj
         hat_piv.parent_type = "BONE"
         hat_piv.parent_bone = head_pb.name
-        # Local bone offset puts hat snugly right on crown of Mixamo Head!
-        hat_piv.location = (0.0, 0.08, 0.0)
+        # Reset child inverse so origin sits cleanly at Head bone head -> shift up to crown!
+        hat_piv.matrix_parent_inverse = Matrix.Identity(4)
+        hat_piv.location = (0.0, 0.0, 0.0)
+        # Compensate armature scale (0.388) so hat renders at exact real-world head size (~22cm!)
+        inv_s = 1.0 / max(0.05, arm_obj.scale.x)
+        hat_piv.scale = (inv_s, inv_s, inv_s)
+        # Place dome snugly over crown of skull (Mixamo head tail sits slightly above eyes!)
         if hat_kind == "cap":
-            add_sphere(f"{name}_CapDome", 0.115, (0, 0.03, 0.0), hat_m, col, scale=(0.94, 0.72, 1.05), segs=20, rings=12, parent=hat_piv, ink=0.005)
-            add_cyl(f"{name}_CapBill", 0.092, 0.020, (0, 0.015, 0.098), hat_m, col, rot=(math.radians(96), 0, 0), verts=18, parent=hat_piv, ink=0.004)
+            add_sphere(f"{name}_CapDome", 0.118, (0, -0.055, 0.0), hat_m, col, scale=(0.92, 0.72, 1.06), segs=22, rings=12, parent=hat_piv, ink=0.005)
+            add_cyl(f"{name}_CapBill", 0.095, 0.022, (0, -0.088, 0.105), hat_m, col, rot=(math.radians(96), 0, 0), verts=18, parent=hat_piv, ink=0.004)
         elif hat_kind == "beanie":
-            add_sphere(f"{name}_Beanie", 0.118, (0, 0.045, 0.0), hat_m, col, scale=(0.95, 0.80, 1.04), segs=20, rings=12, parent=hat_piv, ink=0.005)
-            add_torus(f"{name}_BeanieCuff", 0.105, 0.022, (0, 0.025, 0.0), hat_m, col, rot=(math.radians(90), 0, 0), maj_seg=20, min_seg=8, parent=hat_piv)
+            add_sphere(f"{name}_Beanie", 0.122, (0, -0.042, 0.0), hat_m, col, scale=(0.94, 0.80, 1.06), segs=22, rings=12, parent=hat_piv, ink=0.005)
+            add_torus(f"{name}_BeanieCuff", 0.108, 0.024, (0, -0.082, 0.0), hat_m, col, rot=(math.radians(90), 0, 0), maj_seg=22, min_seg=8, parent=hat_piv)
         elif hat_kind == "hardhat":
-            add_sphere(f"{name}_HHat", 0.128, (0, 0.045, 0.0), hat_m, col, scale=(0.98, 0.76, 1.08), segs=20, rings=12, parent=hat_piv, ink=0.0055)
-            add_torus(f"{name}_HHatBrim", 0.120, 0.016, (0, 0.02, 0.008), hat_m, col, rot=(math.radians(90), 0, 0), maj_seg=20, min_seg=8, parent=hat_piv)
+            add_sphere(f"{name}_HHat", 0.132, (0, -0.042, 0.0), hat_m, col, scale=(0.98, 0.76, 1.10), segs=22, rings=12, parent=hat_piv, ink=0.0055)
+            add_torus(f"{name}_HHatBrim", 0.124, 0.018, (0, -0.086, 0.005), hat_m, col, rot=(math.radians(90), 0, 0), maj_seg=22, min_seg=8, parent=hat_piv)
 
     return {"root": root, "arm": arm_obj, "glb": True}
 
@@ -1380,9 +1395,8 @@ def build_scene(args):
             reset_armature_pose(arm)
             # Map procedural shoulder/elbow/leg intent directly onto real Mixamo bones in character space!
             def arm_dir(pitch_x, roll_y, is_left):
-                sx = -0.22 if is_left else 0.22
-                # pitch_x negative = reach forward (-Y), positive = back (+Y)
-                return (sx + math.sin(roll_y) * 0.65, math.sin(pitch_x) * 0.95, -math.cos(pitch_x) * 0.95)
+                sx = -0.34 if is_left else 0.34
+                return (sx + math.sin(roll_y) * 0.65, math.sin(pitch_x) * 0.92, -math.cos(pitch_x) * 0.92)
             def leg_dir(pitch_x, is_left):
                 return (-0.04 if is_left else 0.04, -math.sin(pitch_x) * 0.85, -math.cos(pitch_x))
 
