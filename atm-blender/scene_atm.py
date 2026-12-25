@@ -914,10 +914,10 @@ def build_scene(args):
     sw_front = add_box("SW_Front", (1.6, 2.15, 0.18), tv((0.0, -0.09, 1.05)), M["sidewalk"], col_world, bevel=0.02, ink=0.006, uv_scale=(0.45, 0.45))
 
     # Bank Building (Cream Ashlar Stone + Terracotta Brick accents + Wood Lobby Floor + extruded 3D "BANK" sign!)
-    add_box("BankBack", (9.2, 3.2, 6.2), tv((0.0, 3.1, -3.55)), M["stone"], col_world, bevel=0.04, uv_scale=(0.42, 0.42))
-    add_box("BankLeftWall", (2.6, 2.4, 6.2), tv((-3.3, 3.1, -1.95)), M["brick"], col_world, bevel=0.04, uv_scale=(0.55, 0.55))
-    add_box("BankRightWall", (2.6, 2.4, 6.2), tv((3.3, 3.1, -1.95)), M["brick"], col_world, bevel=0.04, uv_scale=(0.55, 0.55))
-    add_box("BankHeader", (9.6, 3.4, 2.3), tv((0.0, 5.15, -2.05)), M["stone"], col_world, bevel=0.04, uv_scale=(0.42, 0.42))
+    add_box("BankBack", (9.2, 3.2, 6.2), tv((0.0, 3.1, -3.55)), M["stone"], col_world, bevel=0.04, uv_scale=(0.22, 0.22))
+    add_box("BankLeftWall", (2.6, 2.4, 6.2), tv((-3.3, 3.1, -1.95)), M["brick"], col_world, bevel=0.04, uv_scale=(0.45, 0.45))
+    add_box("BankRightWall", (2.6, 2.4, 6.2), tv((3.3, 3.1, -1.95)), M["brick"], col_world, bevel=0.04, uv_scale=(0.45, 0.45))
+    add_box("BankHeader", (9.6, 3.4, 2.3), tv((0.0, 5.15, -2.05)), M["stone"], col_world, bevel=0.04, uv_scale=(0.22, 0.22))
     add_box("BankCornice", (10.1, 3.85, 0.42), tv((0.0, 6.45, -2.05)), M["stone_dark"], col_world, bevel=0.04)
     add_box("BankPlinth", (9.5, 0.65, 0.72), tv((0.0, 0.36, -0.82)), M["stone_dark"], col_world, bevel=0.02)
     # Recessed lobby warm wood plank floor & teller counter behind ATM/doors
@@ -1044,10 +1044,10 @@ def build_scene(args):
     # ── Internal Relocker Vault Cutaway (HOLLOW Open Frame + Glass Shards + Brass Springs + Pins!) ──
     relock_root = add_empty("RelockRoot", loc=tv((0.0, 1.02, 0.46)), col=col_atm)
     add_box("RelockBack", (0.86, 0.04, 0.72), (0, 0.12, 0), M["steel_dk"], col_atm, bevel=0.008, parent=relock_root)
-    add_box("RelockTop", (0.90, 0.24, 0.07), (0, 0.02, 0.36), M["steel"], col_atm, bevel=0.012, parent=relock_root)
-    add_box("RelockBot", (0.90, 0.24, 0.07), (0, 0.02, -0.36), M["steel"], col_atm, bevel=0.012, parent=relock_root)
-    add_box("RelockSideL", (0.07, 0.24, 0.72), (-0.42, 0.02, 0), M["steel"], col_atm, bevel=0.012, parent=relock_root)
-    add_box("RelockSideR", (0.07, 0.24, 0.72), (0.42, 0.02, 0), M["steel"], col_atm, bevel=0.012, parent=relock_root)
+    add_box("RelockTop", (0.90, 0.24, 0.07), (0, 0.02, 0.36), M["steel_dk"], col_atm, bevel=0.012, parent=relock_root)
+    add_box("RelockBot", (0.90, 0.24, 0.07), (0, 0.02, -0.36), M["steel_dk"], col_atm, bevel=0.012, parent=relock_root)
+    add_box("RelockSideL", (0.07, 0.24, 0.72), (-0.42, 0.02, 0), M["steel_dk"], col_atm, bevel=0.012, parent=relock_root)
+    add_box("RelockSideR", (0.07, 0.24, 0.72), (0.42, 0.02, 0), M["steel_dk"], col_atm, bevel=0.012, parent=relock_root)
     glass_plate = add_box("GlassPlate", (0.68, 0.028, 0.44), (0, -0.10, 0), M["glass_relock"], col_vfx, bevel=0.006, parent=relock_root, ink=0.0)
     # 12 flying 3D glass shards
     rng = random.Random(42)
@@ -1222,8 +1222,8 @@ def build_scene(args):
             key_e, fill_e, rim_e = 3.4, 0.95, 1.15
             sun_pitch = math.radians(48)
             lamp_e = 0.0
-            cb.gain = (1.14, 1.14, 1.14)
-            cb.gamma = (1.06, 1.06, 1.06)
+            cb.gain = (1.18, 1.18, 1.18)
+            cb.gamma = (1.07, 1.07, 1.07)
             cb.lift = (1.03, 1.03, 1.04)
         elif t < 42.0:
             k = smooth((t - 24.0) / 6.0)
