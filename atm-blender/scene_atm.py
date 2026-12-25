@@ -596,6 +596,201 @@ def add_text_3d(name, body, size, depth, loc, rot, mat, col, align="CENTER", par
     return o
 
 
+def make_flat_role_mat(name: str, color_hex: str, use_backface=True):
+    """Pure flat Workbench TEXTURE-mode color mat (strips glTF baseColor tex so Workbench picks exact role color!)."""
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = hex_rgba(color_hex, 1.0)
+    mat.use_backface_culling = use_backface
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = hex_rgba(color_hex, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.92
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def planar_z_uv(mesh, scale_z=0.55):
+    """Maps horizontal stripes / safety vest bands cleanly along character vertical height (Z)."""
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    uv_layer = bm.loops.layers.uv.verify()
+    zs = [v.co.z for v in bm.verts]
+    z0, z1 = min(zs), max(zs)
+    dz = max(1e-5, z1 - z0)
+    for face in bm.faces:
+        for loop in face.loops:
+            v = loop.vert.co
+            loop[uv_layer].uv = (v.x * scale_z + 0.5, (v.z - z0) / dz)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+
+
+def find_bone(arm_obj, token: str):
+    tok = token.lower()
+    for pb in arm_obj.pose.bones:
+        n = pb.name.lower()
+        if tok in n:
+            return pb
+    return None
+
+
+def reset_armature_pose(arm_obj):
+    for pb in arm_obj.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+        pb.location = (0.0, 0.0, 0.0)
+        pb.scale = (1.0, 1.0, 1.0)
+
+
+def point_bone_char_dir(arm_obj, pbone, char_dir):
+    """Rotates a Mixamo bone so its length points along `char_dir` in armature-local space."""
+    if pbone is None:
+        return
+    tgt = Vector(char_dir).normalized()
+    bpy.context.view_layer.update()
+    cur_vec = (pbone.tail - pbone.head)
+    if cur_vec.length < 1e-6:
+        return
+    cur_dir = cur_vec.normalized()
+    dq = cur_dir.rotation_difference(tgt)
+    m = pbone.matrix.copy()
+    loc = m.translation.copy()
+    rot_m = dq.to_matrix().to_4x4() @ m.to_3x3().to_4x4()
+    rot_m.translation = loc
+    pbone.matrix = rot_m
+    bpy.context.view_layer.update()
+
+
+def build_glb_character(name, role, col, tex_paths, loc=(0, 0, 0), rot_z=0.0):
+    """Imports CC-BY-4.0 Mixamo human_base.glb and restyles into Lockopia Thief/Host/Builder/Extra!"""
+    glb_path = SCRIPT_DIR / "assets" / "human_base.glb"
+    before_objs = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(glb_path))
+    new_objs = [o for o in bpy.data.objects if o not in before_objs]
+
+    arm_obj = next((o for o in new_objs if o.type == "ARMATURE"), None)
+    meshes = [o for o in new_objs if o.type == "MESH"]
+    # Clear sitting animation so character stands upright in clean T-pose!
+    for o in new_objs:
+        if o.animation_data:
+            o.animation_data_clear()
+    if arm_obj is not None:
+        reset_armature_pose(arm_obj)
+
+    root = add_empty(f"{name}_root", loc=loc, col=col)
+    root.rotation_euler = (0, 0, rot_z)
+
+    # Move all imported top-level objects cleanly under root & collection
+    for o in new_objs:
+        link_obj(o, col)
+        if o.parent is None:
+            o.parent = root
+
+    bpy.context.view_layer.update()
+    # Normalize height to ~1.76m and ground feet cleanly at Z=0.0 inside root!
+    if meshes:
+        all_pts = []
+        for mo in meshes:
+            for c in mo.bound_box:
+                all_pts.append(mo.matrix_world @ Vector(c))
+        z_min = min(p.z for p in all_pts)
+        z_max = max(p.z for p in all_pts)
+        h_cur = max(0.01, z_max - z_min)
+        sc = 1.76 / h_cur
+        for o in new_objs:
+            if o.parent == root:
+                o.scale = (o.scale.x * sc, o.scale.y * sc, o.scale.z * sc)
+                o.location.z -= (z_min - root.location.z) * sc
+        # Detect glTF facing (Mixamo faces +Y or -Y; inspect nose/toes!)
+        toe_pb = find_bone(arm_obj, "RightToeBase") if arm_obj else None
+        foot_pb = find_bone(arm_obj, "RightFoot") if arm_obj else None
+        if toe_pb and foot_pb:
+            fwd_y = (arm_obj.matrix_world @ toe_pb.head).y - (arm_obj.matrix_world @ foot_pb.head).y
+            if fwd_y > 0.0:
+                # Model faces +Y, flip 180 deg so local front is -Y (matches scene cameras!)
+                for o in new_objs:
+                    if o.parent == root:
+                        o.rotation_euler.z += math.pi
+        print(f"[GLB] {name} ({role}): h={h_cur:.2f} -> scale={sc:.3f}, meshes={len(meshes)}, bones={len(arm_obj.pose.bones) if arm_obj else 0}", flush=True)
+
+    # Role-based Lockopia Ligne-Claire materials!
+    role_cfg = {
+        "host":    {"top": ("flat", "#1a1f28"), "bot": "#2d4f85", "shoe": "#eef2f7", "skin": "#f0be96", "glasses": False, "hat": ("cap", "#161b24")},
+        "thief":   {"top": ("tex", tex_paths["thief_stripes"]), "bot": "#1c212b", "shoe": "#20242c", "skin": "#dfb089", "glasses": True,  "hat": ("beanie", "#151921")},
+        "builder": {"top": ("tex", tex_paths["builder_vest"]),  "bot": "#3b4350", "shoe": "#4e3929", "skin": "#eec09a", "glasses": False, "hat": ("hardhat", "#facc15")},
+        "extra":   {"top": ("flat", "#149b9e"), "bot": "#bca27e", "shoe": "#f1f5f9", "skin": "#e8b48c", "glasses": False, "hat": ("none", None)},
+    }[role]
+
+    if role_cfg["top"][0] == "tex":
+        m_top = make_tex_mat(f"{name}_TopTex", role_cfg["top"][1], "#ffffff")
+    else:
+        m_top = make_flat_role_mat(f"{name}_Top", role_cfg["top"][1])
+    m_bot = make_flat_role_mat(f"{name}_Bot", role_cfg["bot"])
+    m_shoe = make_flat_role_mat(f"{name}_Shoe", role_cfg["shoe"])
+    m_skin = make_flat_role_mat(f"{name}_Skin", role_cfg["skin"])
+    m_glass = make_flat_role_mat(f"{name}_Glasses", "#141820")
+
+    for mo in meshes:
+        nm = mo.name.lower()
+        if "eyewear" in nm:
+            mo.hide_render = not role_cfg["glasses"]
+            mo.hide_viewport = not role_cfg["glasses"]
+            mo.data.materials.clear()
+            mo.data.materials.append(m_glass)
+            continue
+        if "eyelash" in nm or "default_bodymat" in nm:
+            # Keep eyelashes/eyes dark & crisp without hull
+            mo.data.materials.clear()
+            mo.data.materials.append(m_glass if "eyelash" in nm else m_skin)
+            continue
+        if "top" in nm:
+            mo.data.materials.clear()
+            mo.data.materials.append(m_top)
+            if role_cfg["top"][0] == "tex":
+                planar_z_uv(mo.data, scale_z=0.65)
+            add_ink_hull(mo, 0.0045)
+        elif "bottom" in nm:
+            mo.data.materials.clear()
+            mo.data.materials.append(m_bot)
+            add_ink_hull(mo, 0.0045)
+        elif "shoe" in nm:
+            mo.data.materials.clear()
+            mo.data.materials.append(m_shoe)
+            add_ink_hull(mo, 0.0040)
+        else:
+            # Body/skin — keep realistic sculpted face/hands/fingers with crisp ink silhouette!
+            mo.data.materials.clear()
+            mo.data.materials.append(m_skin)
+            add_ink_hull(mo, 0.0038)
+
+    # Parent crisp Lockopia hats straight onto the Mixamo Head bone!
+    head_pb = find_bone(arm_obj, "Head_06") or find_bone(arm_obj, "Head") if arm_obj else None
+    hat_kind, hat_hex = role_cfg["hat"]
+    if arm_obj is not None and head_pb is not None and hat_kind != "none":
+        hat_m = make_flat_role_mat(f"{name}_Hat", hat_hex)
+        hat_piv = add_empty(f"{name}_HatPiv", loc=(0, 0, 0), col=col)
+        hat_piv.parent = arm_obj
+        hat_piv.parent_type = "BONE"
+        hat_piv.parent_bone = head_pb.name
+        # Local bone offset puts hat snugly right on crown of Mixamo Head!
+        hat_piv.location = (0.0, 0.08, 0.0)
+        if hat_kind == "cap":
+            add_sphere(f"{name}_CapDome", 0.115, (0, 0.03, 0.0), hat_m, col, scale=(0.94, 0.72, 1.05), segs=20, rings=12, parent=hat_piv, ink=0.005)
+            add_cyl(f"{name}_CapBill", 0.092, 0.020, (0, 0.015, 0.098), hat_m, col, rot=(math.radians(96), 0, 0), verts=18, parent=hat_piv, ink=0.004)
+        elif hat_kind == "beanie":
+            add_sphere(f"{name}_Beanie", 0.118, (0, 0.045, 0.0), hat_m, col, scale=(0.95, 0.80, 1.04), segs=20, rings=12, parent=hat_piv, ink=0.005)
+            add_torus(f"{name}_BeanieCuff", 0.105, 0.022, (0, 0.025, 0.0), hat_m, col, rot=(math.radians(90), 0, 0), maj_seg=20, min_seg=8, parent=hat_piv)
+        elif hat_kind == "hardhat":
+            add_sphere(f"{name}_HHat", 0.128, (0, 0.045, 0.0), hat_m, col, scale=(0.98, 0.76, 1.08), segs=20, rings=12, parent=hat_piv, ink=0.0055)
+            add_torus(f"{name}_HHatBrim", 0.120, 0.016, (0, 0.02, 0.008), hat_m, col, rot=(math.radians(90), 0, 0), maj_seg=20, min_seg=8, parent=hat_piv)
+
+    return {"root": root, "arm": arm_obj, "glb": True}
+
+
 # ── Lockopia Tall Stylized Comic Human Builder (~7.2 heads tall, zero ball joints!) ──
 def build_character(name, col, shirt_mat, pants_mat, skin_mat, shoe_mat,
                     hat_kind="cap", hat_mat=None, hair_mat=None, vest_mat=None,
@@ -1140,23 +1335,11 @@ def build_scene(args):
     for fi, fx in enumerate((-0.042, -0.014, 0.014, 0.042)):
         add_cyl(f"POVFinger_{fi}", 0.015, 0.085, (fx, 0.135, 0.01), M["skin"], col_chars, rot=(math.radians(90), 0, 0), verts=10, parent=pov_hand)
 
-    # ── Stylized Sculpted Characters (Host, Thief, Orange-Vest Builder, Walking Extra!) ──
-    host = build_character("Host", col_chars, M["black_shirt"], M["jeans"], M["skin"], M["shoe_w"],
-                           hat_kind="cap", hat_mat=M["cap_blk"], hair_mat=M["hair_br"],
-                           eye_mat=M["ink"], ink_mat=M["ink"], mouth_mat=M["mouth"],
-                           loc=tv((0.92, 0.0, 0.55)), rot_z=math.radians(-28))
-    thief = build_character("Thief", col_chars, M["thief_stripe"], M["thief_pants"], M["skin_alt"], M["shoe_dk"],
-                            hat_kind="beanie", hat_mat=M["cap_blk"],
-                            eye_mat=M["ink"], ink_mat=M["ink"], mouth_mat=M["mouth"],
-                            loc=tv((-0.56, 0.0, 0.65)), rot_z=math.radians(30))
-    builder = build_character("Builder", col_chars, M["steel"], M["jeans"], M["skin"], M["shoe_dk"],
-                              hat_kind="hardhat", hat_mat=M["hardhat"], vest_mat=M["vest_orange"],
-                              eye_mat=M["ink"], ink_mat=M["ink"], mouth_mat=M["mouth"],
-                              loc=tv((-1.05, 0.0, 0.32)), rot_z=math.radians(22))
-    extra = build_character("Extra", col_chars, M["extra_shirt"], M["khakis"], M["skin"], M["shoe_w"],
-                            hat_kind="none", hair_mat=M["hair_br"],
-                            eye_mat=M["ink"], ink_mat=M["ink"], mouth_mat=M["mouth"],
-                            loc=tv((-4.5, 0.0, 2.0)), rot_z=math.radians(90))
+    # ── Real CC-BY-4.0 Mixamo Rigged Human Characters (Restyled into ALL 4 Lockopia Cast Roles!) ──
+    host = build_glb_character("Host", "host", col_chars, tex_paths, loc=tv((0.92, 0.0, 0.55)), rot_z=math.radians(-28))
+    thief = build_glb_character("Thief", "thief", col_chars, tex_paths, loc=tv((-0.56, 0.0, 0.65)), rot_z=math.radians(30))
+    builder = build_glb_character("Builder", "builder", col_chars, tex_paths, loc=tv((-1.05, 0.0, 0.32)), rot_z=math.radians(22))
+    extra = build_glb_character("Extra", "extra", col_chars, tex_paths, loc=tv((-4.5, 0.0, 2.0)), rot_z=math.radians(90))
 
     # ── Camera with real focal length + subtle DoF (Tier 3!) ──
     cam_data = bpy.data.cameras.new("MainCam")
@@ -1190,6 +1373,36 @@ def build_scene(args):
     def pose_char(ch, sh_l=(0, 0, 0), sh_r=(0, 0, 0), el_l=(-0.4, 0, 0), el_r=(-0.4, 0, 0),
                   torso=(0, 0, 0), head=(0, 0, 0), hip_l=(0, 0, 0), hip_r=(0, 0, 0),
                   knee_l=(0, 0, 0), knee_r=(0, 0, 0), brow_ang=0.0):
+        if ch.get("glb"):
+            arm = ch.get("arm")
+            if arm is None:
+                return
+            reset_armature_pose(arm)
+            # Map procedural shoulder/elbow/leg intent directly onto real Mixamo bones in character space!
+            def arm_dir(pitch_x, roll_y, is_left):
+                sx = -0.22 if is_left else 0.22
+                # pitch_x negative = reach forward (-Y), positive = back (+Y)
+                return (sx + math.sin(roll_y) * 0.65, math.sin(pitch_x) * 0.95, -math.cos(pitch_x) * 0.95)
+            def leg_dir(pitch_x, is_left):
+                return (-0.04 if is_left else 0.04, -math.sin(pitch_x) * 0.85, -math.cos(pitch_x))
+
+            point_bone_char_dir(arm, find_bone(arm, "LeftArm"), arm_dir(sh_l[0], sh_l[1], True))
+            point_bone_char_dir(arm, find_bone(arm, "RightArm"), arm_dir(sh_r[0], sh_r[1], False))
+            point_bone_char_dir(arm, find_bone(arm, "LeftForeArm"), arm_dir(sh_l[0] + el_l[0] * 0.85, sh_l[1] * 0.5, True))
+            point_bone_char_dir(arm, find_bone(arm, "RightForeArm"), arm_dir(sh_r[0] + el_r[0] * 0.85, sh_r[1] * 0.5, False))
+            point_bone_char_dir(arm, find_bone(arm, "LeftUpLeg"), leg_dir(hip_l[0], True))
+            point_bone_char_dir(arm, find_bone(arm, "RightUpLeg"), leg_dir(hip_r[0], False))
+            point_bone_char_dir(arm, find_bone(arm, "LeftLeg"), leg_dir(hip_l[0] - knee_l[0], True))
+            point_bone_char_dir(arm, find_bone(arm, "RightLeg"), leg_dir(hip_r[0] - knee_r[0], False))
+            sp = find_bone(arm, "Spine1")
+            if sp:
+                sp.rotation_mode = "XYZ"
+                sp.rotation_euler = (torso[0] * 0.5, 0, torso[2] * 0.5)
+            hd = find_bone(arm, "Head")
+            if hd:
+                hd.rotation_mode = "XYZ"
+                hd.rotation_euler = (head[0] * 0.6, head[2] * 0.6, 0)
+            return
         ch["sh_L"].rotation_euler = sh_l
         ch["sh_R"].rotation_euler = sh_r
         ch["el_L"].rotation_euler = el_l
@@ -1431,7 +1644,7 @@ def build_scene(args):
         else:
             alarm_lt.energy = 0.0
 
-        # 12) Ink packs exploding magenta splatter that STICKS across cash cassettes!
+        # 12) Ink packs exploding FLAT comic magenta dye splashes across $100 bills!
         if in_ink:
             ib = max(0.0, t - T["inkBurst"])
             prog = min(ib, 0.42)
@@ -1439,17 +1652,15 @@ def build_scene(args):
                 if ib > 0.0:
                     set_vis(d, True)
                     if idx_d < 14:
-                        # Sticky bright magenta dye blobs saturating every green bill stack!
                         bx = ((idx_d % 4) - 1.5) * 0.16 + math.sin(idx_d * 3.1) * 0.04
                         bz = -0.10 + (idx_d // 4) * 0.08
-                        d.location = Vector((bx, -0.22 - (idx_d % 2) * 0.02, bz))
-                        sc = clamp(ib * 3.8, 0.25, 1.45)
-                        d.scale = (sc * 1.15, sc * 0.45, sc * 1.1)
+                        d.location = Vector((bx, -0.22 - (idx_d % 2) * 0.015, bz))
+                        sc = clamp(ib * 4.2, 0.25, 1.35)
+                        d.scale = (sc * 1.45, sc * 0.22, sc * 1.15)
                     else:
-                        # Mid-air radial burst droplets!
-                        d.location = Vector((0.0, -0.20, 0.02)) + Vector((vel.x * prog * 0.72, vel.y * prog * 0.55, vel.z * prog * 0.72))
-                        sc = clamp(ib * 4.5, 0.2, 1.15)
-                        d.scale = (sc, sc, sc)
+                        d.location = Vector((0.0, -0.20, 0.02)) + Vector((vel.x * prog * 0.72, vel.y * prog * 0.45, vel.z * prog * 0.72))
+                        sc = clamp(ib * 4.5, 0.2, 0.85)
+                        d.scale = (sc * 1.1, sc * 0.28, sc * 1.1)
                 else:
                     set_vis(d, False)
 

@@ -41,7 +41,7 @@ RTAGS = [
     (wt(110), wt(116), "GLASS RELOCKER"),
     (wt(119), wt(126), "LOCKED 4/4"),
     (wt(134), wt(141), "SHOCK SENSOR"),
-    (wt(148), wt(155), "INK PACKS"),
+    (wt(150), wt(157), "INK PACKS"),
     (wt(164), wt(171), "FAKE SKIMMER"),
     (wt(179), wt(187), "JITTER + EMI"),
 ]

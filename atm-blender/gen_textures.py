@@ -262,6 +262,30 @@ def generate_all(out_dir: Path) -> dict:
     write_png(p, S, S, b)
     paths["asphalt_road"] = p
 
+    # 12. Crisp horizontal B&W burglar sweater stripes (for GLB Thief role!)
+    b = canvas(S, S, hex3("#181c22"))
+    wh = hex3("#f2f5fa")
+    for row in range(8):
+        y = row * 64
+        rect(b, S, S, 0, y + 14, S, y + 40, wh)
+    p = out_dir / "thief_stripes.png"
+    write_png(p, S, S, b)
+    paths["thief_stripes"] = p
+
+    # 13. Orange hi-vis builder safety vest w/ silver reflective bands (for GLB Builder role!)
+    b = canvas(S, S, hex3("#f47720"))
+    sil = hex3("#e8eff7")
+    dk = hex3("#2c313b")
+    rect(b, S, S, 0, 175, S, 215, sil)
+    rect(b, S, S, 0, 175, S, 180, dk)
+    rect(b, S, S, 0, 210, S, 215, dk)
+    rect(b, S, S, 0, 320, S, 360, sil)
+    rect(b, S, S, 0, 320, S, 325, dk)
+    rect(b, S, S, 0, 355, S, 360, dk)
+    p = out_dir / "builder_vest.png"
+    write_png(p, S, S, b)
+    paths["builder_vest"] = p
+
     return paths
 
 
